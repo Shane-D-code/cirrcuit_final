@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html {
+    @apply bg-circuit-void;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply min-h-screen bg-circuit-bg font-sans text-circuit-text antialiased;
+    background-image:
+      radial-gradient(ellipse 85% 55% at 12% -10%, rgba(16, 185, 129, 0.1), transparent 62%),
+      radial-gradient(ellipse 60% 45% at 96% 0%, rgba(34, 211, 238, 0.055), transparent 58%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: rgba(163, 230, 53, 0.28);
+    color: #f7fee7;
+  }
+
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill {
+    -webkit-text-fill-color: #e8f1ec;
+    -webkit-box-shadow: 0 0 0 1000px #07110d inset;
+    caret-color: #e8f1ec;
+    transition: background-color 9999s ease-out 0s;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #243f33 transparent;
+  }
+}
+
+@layer components {
+  .surface-grid {
+    background-image:
+      linear-gradient(rgba(34, 211, 238, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
+    background-size: 42px 42px;
+  }
+
+  .eyebrow {
+    @apply font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-circuit-emerald;
+  }
+
+  .field-label {
+    @apply block text-xs font-medium tracking-wide text-circuit-muted;
+  }
+
+  .field-input {
+    @apply w-full rounded-lg border border-circuit-border bg-circuit-void/55 px-3.5 py-2.5 text-sm text-circuit-text placeholder:text-circuit-faint/80 transition-colors duration-150 focus:border-circuit-emerald/60 focus:outline-none focus:ring-2 focus:ring-circuit-emerald/20 disabled:cursor-not-allowed disabled:border-circuit-border/60 disabled:bg-circuit-void/30 disabled:text-circuit-muted;
+  }
+
+  .field-error {
+    @apply text-xs leading-relaxed text-red-300;
+  }
+}
