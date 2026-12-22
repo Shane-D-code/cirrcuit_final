@@ -181,7 +181,6 @@ export function ResourcesPage() {
           events={eventsQuery.data ?? []}
           onClose={() => setSelectedDocumentId(null)}
           onDownload={handleDownload}
-          isLoadingEvents={eventsQuery.isLoading}
         />
       )}
 

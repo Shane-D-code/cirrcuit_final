@@ -41,16 +41,22 @@ class IngestionJobRepository:
         )
 
     def claim_for_processing(self, job_id: UUID) -> IngestionJob | None:
-        """Atomically claim a QUEUED job so two workers cannot run it at the same time."""
+        """Atomically claim a QUEUED job so two workers cannot run it at the same time.
+
+        A job in RETRY_WAIT state is only claimable once its next_retry_at has passed.
+        """
+        now = datetime.now(UTC)
         job = self._session.scalar(
             select(IngestionJob)
             .where(IngestionJob.id == job_id)
             .with_for_update(skip_locked=True)
         )
-        if job is None or job.status is not IngestionJobStatus.QUEUED:
+        if job is None:
             return None
-        if job.next_retry_at is not None and job.next_retry_at > datetime.now(UTC):
-            return None  # Not yet time to retry
+        if job.status is not IngestionJobStatus.QUEUED:
+            return None
+        if job.next_retry_at is not None and job.next_retry_at > now:
+            return None
         return job
 
     def get_for_document_for_organisation(
@@ -130,10 +136,19 @@ class IngestionJobRepository:
         )
 
     def list_queued_job_ids(self) -> list[UUID]:
+        """Return QUEUED job IDs that are due for processing.
+
+        RETRY_WAIT jobs whose next_retry_at is in the future are excluded.
+        """
+        now = datetime.now(UTC)
         return list(
             self._session.scalars(
                 select(IngestionJob.id)
-                .where(IngestionJob.status == IngestionJobStatus.QUEUED)
+                .where(
+                    IngestionJob.status == IngestionJobStatus.QUEUED,
+                    (IngestionJob.next_retry_at.is_(None))
+                    | (IngestionJob.next_retry_at <= now),
+                )
                 .order_by(IngestionJob.created_at.asc())
             ).all()
         )

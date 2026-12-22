@@ -105,12 +105,9 @@ class QualityGate:
             )
         )
 
-        # 5. Properties have evidence - every measurement must link to evidence.
+        # 5. Properties have evidence - every measurement must link to source text.
         all_have_evidence = (
-            all(
-                getattr(m, "evidence_id", None) is not None
-                for m in package.measurements
-            )
+            all(m.source_text is not None for m in package.measurements)
             if package.measurements
             else True
         )
@@ -226,11 +223,11 @@ class QualityGate:
                 )
             )
 
-        # Determine outcome.
-        failed = [c for c in checks if not c[1]]
+        # Determine outcome based on severity of findings.
+        error_findings = [f for f in findings if f.severity == "ERROR"]
         warning_findings = [f for f in findings if f.severity == "WARNING"]
 
-        if failed:
+        if error_findings:
             outcome = "FAIL"
         elif warning_findings:
             outcome = "PASS_WITH_WARNINGS"

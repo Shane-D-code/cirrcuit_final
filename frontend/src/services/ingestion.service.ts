@@ -13,10 +13,10 @@ import type {
   ExtractedProperty,
   EvidenceRecord,
   JobStageList,
-  QualityFindingList,
-  ExtractionVersionCompare,
   JobRetryResponse,
   JobCancelResponse,
+  ExtractionVersionCompare,
+  QualityFindingList,
 } from '@/types/ingestion';
 import { getApiError } from '@/utils/apiError';
 

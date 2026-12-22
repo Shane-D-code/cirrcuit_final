@@ -23,7 +23,6 @@ interface DocumentDetailsPanelProps {
   events: ProcessingEvent[];
   onClose: () => void;
   onDownload: (documentId: string) => void;
-  isLoadingEvents: boolean;
 }
 
 const EXTRACTION_NOTICE =
