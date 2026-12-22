@@ -1,5 +1,7 @@
 import itertools
 import os
+import shutil
+import tempfile
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any
@@ -45,6 +47,12 @@ if _setting("JWT_SECRET_KEY"):
 if _setting("REFRESH_COOKIE_SECURE") is None:
     os.environ["REFRESH_COOKIE_SECURE"] = "false"
 
+# Tests never write uploaded files into the development storage directory and never run
+# background processing implicitly; job engine tests invoke the runner explicitly.
+_TEST_STORAGE_DIR = Path(tempfile.mkdtemp(prefix="circuit-test-storage-"))
+os.environ["DOCUMENT_STORAGE_PATH"] = str(_TEST_STORAGE_DIR / "documents")
+os.environ["INGESTION_AUTO_PROCESS"] = "false"
+
 from app.api.dependencies import get_db
 from app.core.config import get_settings
 
@@ -65,6 +73,7 @@ def migrated_database() -> Generator[None, None, None]:
     command.upgrade(alembic_config, "head")
     yield
     engine.dispose()
+    shutil.rmtree(_TEST_STORAGE_DIR, ignore_errors=True)
 
 
 @pytest.fixture

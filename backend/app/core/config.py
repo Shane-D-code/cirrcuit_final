@@ -6,6 +6,7 @@ from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = BACKEND_DIR.parent
 
 
 class Settings(BaseSettings):
@@ -36,6 +37,32 @@ class Settings(BaseSettings):
 
     frontend_url: str = "http://localhost:5173"
     cors_origins: str = "http://localhost:5173"
+
+    # Industrial document ingestion. Storage lives outside the frontend tree and is never
+    # served by a static route; files are addressed by organisation/document UUID keys only.
+    storage_backend: Literal["local"] = "local"
+    document_storage_path: Path = PROJECT_ROOT / "storage" / "documents"
+    upload_chunk_size_bytes: int = Field(
+        default=1024 * 1024, ge=4096, le=16 * 1024 * 1024
+    )
+    max_upload_pdf_bytes: int = Field(default=25 * 1024 * 1024, ge=1024)
+    max_upload_docx_bytes: int = Field(default=20 * 1024 * 1024, ge=1024)
+    max_upload_xlsx_bytes: int = Field(default=20 * 1024 * 1024, ge=1024)
+    max_upload_csv_bytes: int = Field(default=10 * 1024 * 1024, ge=1024)
+    ingestion_max_csv_rows: int = Field(default=100_000, ge=1)
+    ingestion_max_csv_columns: int = Field(default=256, ge=1)
+    ingestion_max_csv_field_chars: int = Field(default=1_000_000, ge=1)
+    ingestion_max_archive_entries: int = Field(default=2_000, ge=1)
+    ingestion_max_uncompressed_bytes: int = Field(default=150 * 1024 * 1024, ge=1024)
+    ingestion_max_compression_ratio: float = Field(default=100.0, gt=0)
+    ingestion_max_attempts: int = Field(default=3, ge=1, le=10)
+    ingestion_auto_process: bool = True
+
+    @field_validator("document_storage_path")
+    @classmethod
+    def resolve_storage_path(cls, value: Path) -> Path:
+        path = value if value.is_absolute() else PROJECT_ROOT / value
+        return path.resolve()
 
     @field_validator("api_prefix")
     @classmethod
@@ -83,6 +110,19 @@ class Settings(BaseSettings):
     @property
     def refresh_cookie_max_age(self) -> int:
         return self.refresh_token_expire_days * 24 * 60 * 60
+
+    @property
+    def upload_limits_by_format(self) -> dict[str, int]:
+        return {
+            "PDF": self.max_upload_pdf_bytes,
+            "DOCX": self.max_upload_docx_bytes,
+            "XLSX": self.max_upload_xlsx_bytes,
+            "CSV": self.max_upload_csv_bytes,
+        }
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return max(self.upload_limits_by_format.values())
 
 
 @lru_cache

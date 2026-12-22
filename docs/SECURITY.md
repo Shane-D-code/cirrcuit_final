@@ -131,6 +131,9 @@ industrial or personal data over the internet.
 | Privilege escalation | `extra="forbid"`, DB-derived role checks, admin-gated org writes, no role write endpoint | User administration/invitations not implemented; future endpoints need equivalent tests |
 | Stale access token after deactivation | DB lookup checks `is_active` on user and organisation for every request | Token remains cryptographically valid but rejected while DB is reachable; no real-time revocation list needed at this scale |
 | Malicious audit tampering | Append-only trigger, no update/delete API | DB owner can still drop the trigger; separate runtime role/privileges and external log shipping are production requirements |
+| Unsafe document uploads | File signatures, ZIP/OOXML structure, MIME checks, size limits while streaming, encrypted-file rejection, ZIP-bomb limits, sanitised filenames, UUID storage keys outside the frontend tree | No antivirus/content scanning yet; add for production exposure |
+| Storage exposure | No static route serves storage; downloads require auth + organisation ownership + status check; keys never returned to clients | Single local storage adapter; object-storage migration path documented in INGESTION_ARCHITECTURE.md |
+| Ingestion job escape | Tenant-scoped job rows, `FOR UPDATE SKIP LOCKED` claiming, bounded retries, startup recovery of interrupted jobs | In-process background execution; replace with a dedicated worker before multi-instance deployment |
 | XSS in frontend | React escaping, no raw HTML injection, strict TS/ESLint | No CSP header yet; Swagger UI uses CDN assets and needs CSP review before public exposure |
 | Clickjacking | `X-Frame-Options: DENY` | Add `frame-ancestors` via CSP |
 | MITM / insecure transport | Local HTTP only in development | TLS termination, HSTS preload, secure cookies, no plain HTTP in production are mandatory |

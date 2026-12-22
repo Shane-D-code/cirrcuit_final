@@ -243,8 +243,91 @@ verify that both `UPDATE` and `DELETE` raise the trigger error and that the row 
 The trigger is defence in depth; production should also separate migration/owner privileges from the
 runtime role so the runtime role cannot drop the trigger.
 
-## 5. Tenant-isolation rules
 
+### 4.6 `industrial_documents` (Batch 02 Prompt 01)
+
+The document registry for industrial ingestion. One row per accepted upload; originals are stored
+outside the frontend tree and addressed by UUID key.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK `pk_industrial_documents` |
+| `organisation_id` | UUID | no | — | FK → `organisations.id`, `ON DELETE RESTRICT`, indexed |
+| `uploaded_by` | UUID | no | — | FK → `users.id`, `ON DELETE RESTRICT` |
+| `original_filename` | VARCHAR(255) | no | — | User-provided name; never used on disk |
+| `storage_key` | VARCHAR(512) | no | — | `uq_industrial_documents_storage_key`; `<org>/<doc>/original` |
+| `mime_type` | VARCHAR(128) | no | — | Verified MIME type, not the browser-supplied value |
+| `detected_format` | `document_format` | no | — | Native enum: PDF, DOCX, XLSX, CSV |
+| `file_extension` | VARCHAR(16) | no | — | Lower-cased extension from the sanitised filename |
+| `file_size_bytes` | BIGINT | no | — | `ck_industrial_documents_file_size_non_negative` |
+| `sha256_checksum` | VARCHAR(64) | no | — | `ck_industrial_documents_sha256_checksum_length` (`length = 64`) |
+| `status` | `document_status` | no | `'ACTIVE'` | ACTIVE / ARCHIVED / DELETED (soft-delete) |
+| `processing_status` | `document_processing_status` | no | `'UPLOADED'` | UPLOADED / QUEUED / PROCESSING / COMPLETED / PARTIAL / FAILED |
+| `upload_source` | VARCHAR(50) | no | `'web_upload'` | Source of the upload |
+| `document_category` | VARCHAR(100) | yes | NULL | Optional caller-supplied category |
+| `description` | TEXT | yes | NULL | Optional caller-supplied description |
+| `source_reference` | VARCHAR(255) | yes | NULL | Optional caller-supplied reference |
+| `created_at` | TIMESTAMPTZ | no | `now()` | UTC |
+| `updated_at` | TIMESTAMPTZ | no | `now()` | UTC |
+| `deleted_at` | TIMESTAMPTZ | yes | NULL | Soft-delete timestamp |
+
+Indexes: `ix_industrial_documents_organisation_id`, `ix_industrial_documents_created_at`,
+`ix_industrial_documents_sha256_checksum`, `ix_industrial_documents_processing_status`,
+`ix_industrial_documents_status`, composite `ix_industrial_documents_org_checksum` and
+`ix_industrial_documents_org_created_at`, plus the partial unique index
+`uq_industrial_documents_org_sha_active` on `(organisation_id, sha256_checksum) WHERE status <> 'DELETED'`,
+which enforces per-organisation duplicate detection while allowing re-upload after soft-delete.
+
+### 4.7 `ingestion_jobs` (Batch 02 Prompt 01)
+
+Persisted ingestion processing jobs with bounded retries.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK `pk_ingestion_jobs` |
+| `organisation_id` | UUID | no | — | FK → `organisations.id`, `ON DELETE RESTRICT`, indexed |
+| `document_id` | UUID | no | — | FK → `industrial_documents.id`, `ON DELETE CASCADE`, indexed |
+| `job_type` | `ingestion_job_type` | no | `'INGESTION'` | Native enum: INGESTION |
+| `status` | `ingestion_job_status` | no | `'QUEUED'` | QUEUED / RUNNING / COMPLETED / PARTIAL / FAILED / CANCELLED |
+| `progress_percentage` | INTEGER | no | `0` | `ck_ingestion_jobs_progress_range` (0–100) |
+| `current_stage` | VARCHAR(64) | yes | NULL | Pipeline stage (VERIFY_STORAGE, VERIFY_METADATA, ...) |
+| `attempt_count` | INTEGER | no | `0` | `ck_ingestion_jobs_attempt_count_non_negative` |
+| `max_attempts` | INTEGER | no | `3` | `ck_ingestion_jobs_max_attempts_positive` |
+| `error_code` | VARCHAR(80) | yes | NULL | Safe client-visible code |
+| `error_message` | TEXT | yes | NULL | No stack traces or storage paths |
+| `duration_ms` | INTEGER | yes | NULL | Wall-clock processing duration |
+| `started_at` | TIMESTAMPTZ | yes | NULL | First RUNNING transition |
+| `completed_at` | TIMESTAMPTZ | yes | NULL | Terminal transition |
+| `created_at` | TIMESTAMPTZ | no | `now()` | UTC |
+| `updated_at` | TIMESTAMPTZ | no | `now()` | UTC |
+
+Indexes: `ix_ingestion_jobs_organisation_id`, `ix_ingestion_jobs_document_id`,
+`ix_ingestion_jobs_status`, `ix_ingestion_jobs_org_status`, `ix_ingestion_jobs_created_at`.
+
+### 4.8 `document_processing_events` (Batch 02 Prompt 01)
+
+Append-only ingestion lifecycle events; extraction in Prompt 02 attaches its events here for a
+unified provenance timeline.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK `pk_document_processing_events` |
+| `organisation_id` | UUID | no | — | FK → `organisations.id`, `ON DELETE RESTRICT`, indexed |
+| `document_id` | UUID | no | — | FK → `industrial_documents.id`, `ON DELETE CASCADE`, indexed |
+| `job_id` | UUID | yes | NULL | FK → `ingestion_jobs.id`, `ON DELETE SET NULL`, indexed |
+| `event_type` | VARCHAR(64) | no | — | DOCUMENT_UPLOADED, DOCUMENT_VALIDATED, DOCUMENT_QUEUED, DOCUMENT_PROCESSING_STARTED, DOCUMENT_PROCESSING_COMPLETED, DOCUMENT_PROCESSING_FAILED |
+| `stage` | VARCHAR(64) | yes | NULL | Pipeline stage |
+| `message` | TEXT | yes | NULL | Human-readable event message |
+| `metadata` | JSONB | no | `'{}'::jsonb` | Structured event payload (exposed as `metadata` in the API) |
+| `created_at` | TIMESTAMPTZ | no | `now()` | UTC |
+
+Indexes: `ix_document_processing_events_organisation_id`,
+`ix_document_processing_events_document_id`, `ix_document_processing_events_job_id`,
+`ix_document_processing_events_doc_created_at` (`(document_id, created_at)` for chronological
+timeline queries).
+
+
+## 5. Tenant-isolation rules
 - Every tenant-owned table must include `organisation_id NOT NULL` with a FK to `organisations.id`.
 - Every service call receives the authenticated `User`; organisation context comes from
   `current_user.organisation_id`.
@@ -289,7 +372,9 @@ Implementation details:
   table" drift.
 - `sqlalchemy.url` is not hardcoded in `alembic.ini`.
 - Migration `0001_initial` creates the enum, tables, constraints, indexes and append-only trigger
-  explicitly. `alembic check` passes with "No new upgrade operations detected."
+explicitly. Migration `0002_ingestion` adds the native enums, `industrial_documents`,
+`ingestion_jobs` and `document_processing_events` tables with their indexes (including the partial
+unique checksum index). `alembic check` passes with "No new upgrade operations detected."
 - Tests run `alembic downgrade base` then `alembic upgrade head` against `circuit_test` at session
   start, which exercises both directions of the migration.
 

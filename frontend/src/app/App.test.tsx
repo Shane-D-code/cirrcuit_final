@@ -139,17 +139,21 @@ describe('CIRCUIT application', () => {
     const resourceLink = screen.getByRole('link', { name: 'Resource Discovery' });
     await user.click(resourceLink);
 
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole('heading', { level: 1, name: 'Resource Discovery' }),
+      ).toHaveLength(2);
+    });
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Resource Discovery' }),
+      screen.getByRole('button', { name: /Choose files/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Resource Discovery is not active yet' }),
+      await screen.findByText(/No documents yet/i),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Resource Discovery' })).toHaveAttribute(
       'aria-current',
       'page',
     );
-    expect(screen.getByText(/No resources have been registered/i)).toBeInTheDocument();
   });
 
   it('clears authentication state on logout and returns to login', async () => {

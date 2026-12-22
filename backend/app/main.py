@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
+from app.modules.ingestion.workers.scheduler import recover_and_dispatch_jobs
 
 logger = logging.getLogger("circuit.app")
 
@@ -33,6 +34,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
             "version": settings.version,
         },
     )
+    recover_and_dispatch_jobs()
     yield
     logger.info("application_stopped", extra={"event": "application_stopped"})
 

@@ -20,11 +20,12 @@ It delivers the executable, tested and documented foundation those modules will 
 | Authentication | Argon2id password hashing, short-lived JWT access tokens, rotating hashed refresh tokens, logout revocation |
 | Authorisation | Role enum (`ADMIN`, `ANALYST`, `OPERATOR`, `VIEWER`) with admin-gated organisation mutations |
 | Tenancy | Organisation isolation enforced in services and repositories; cross-tenant lookups return `404` |
+| Document ingestion | PDF/DOCX/XLSX/CSV upload, signature and structure validation, SHA-256 checksums, atomic storage outside the frontend tree, PostgreSQL document registry, persisted ingestion jobs with bounded retries, processing events, secure download, organisation isolation, duplicate detection (Batch 02 Prompt 01) |
 | Audit foundation | Organisation-scoped audit events with JSONB metadata and a database trigger rejecting updates/deletes |
 | API | Versioned `/api/v1` REST API with consistent error envelope, request IDs, structured JSON logs and CORS allowlist |
 | Frontend | React 19, strict TypeScript, Vite, Tailwind CSS 3.4, React Router, TanStack Query, Zustand, React Hook Form, Zod, Axios |
 | Application shell | Responsive dark industrial UI, sidebar navigation, header, overview, login, registration, functional settings, labelled module placeholders |
-| Quality gates | 32 backend tests, 14 frontend tests, Ruff, ESLint, strict TypeScript, Alembic drift check, Vite production build |
+| Quality gates | 91 backend tests, 26 frontend tests, Ruff, ESLint, strict TypeScript, Alembic drift check, Vite production build |
 | Developer experience | macOS setup script, background dev start/stop scripts, Makefile, documentation set |
 
 ### Honest scope boundary
@@ -134,8 +135,10 @@ CIRCUIT/
 │   │   ├── components/          layout/ (AppShell, Sidebar, Header, AuthLayout, PageContainer)
 │   │   │                        common/ (LoadingState, ErrorState, EmptyState, ModulePlaceholder)
 │   │   │                        ui/ (Button, Card, Badge, Input, Textarea, Alert)
-│   │   ├── features/            auth, overview, resources, compatibility, transformation,
-│   │   │                        optimisation, digital-twin, passports, reports, settings
+│   │   ├── features/            auth, overview, resources (document ingestion: upload zone,
+│   │   │                        library, job status polling, details), compatibility,
+│   │   │                        transformation, optimisation, digital-twin, passports,
+│   │   │                        reports, settings
 │   │   ├── hooks/               TanStack Query and mutation hooks
 │   │   ├── services/            api.ts (interceptors), auth, health, organisation, user, audit
 │   │   ├── stores/              authStore (memory-only session), uiStore
@@ -160,7 +163,12 @@ CIRCUIT/
 │   │   ├── schemas/             auth, user, organisation, audit, health
 │   │   ├── repositories/        organisation, user, refresh_token, audit_event
 │   │   ├── services/            auth_service, user_service, organisation_service, audit_service
-│   │   └── tests/               conftest + health, auth, users, organisations, migrations tests
+│   │   ├── modules/ingestion/   models, repositories, service, storage, validators,
+│   │   │                        processors, workers, schemas, tests
+│   │   └── tests/               conftest + health, auth, users, organisations, migrations,
+│   │   │                        ingestion (validation, storage, API, job engine) tests
+│   │   └── tests/               conftest + health, auth, users, organisations, migrations,
+│   │   │                        ingestion (validation, storage, API, job engine) tests
 │   ├── alembic/                 env.py, script template, versions/0001_initial_schema.py
 │   ├── alembic.ini
 │   ├── requirements.txt
@@ -219,6 +227,7 @@ and `REFRESH_COOKIE_SECURE=true`.
 | [docs/API_CONTRACTS.md](docs/API_CONTRACTS.md) | Every endpoint, payloads, status codes, error codes, cookie and token lifecycle |
 | [docs/DEVELOPMENT_SETUP.md](docs/DEVELOPMENT_SETUP.md) | macOS setup, manual and automated install, run/test commands, port overrides, troubleshooting |
 | [docs/SECURITY.md](docs/SECURITY.md) | Implemented safeguards, threat model, and outstanding production-hardening work |
+| [docs/INGESTION_ARCHITECTURE.md](docs/INGESTION_ARCHITECTURE.md) | Upload, validation, storage, database, job lifecycle, API contracts, duplicates, tenant isolation, security controls, storage configuration, Prompt 02 integration points |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Batch 02+ module plan, fly ash → cement vertical slice, deferred infrastructure |
 
 ## Verified state (Batch 01, Prompt 01)
@@ -226,13 +235,14 @@ and `REFRESH_COOKIE_SECURE=true`.
 | Check | Result |
 |---|---|
 | Alembic migrations on PostgreSQL 18 + PostGIS 3.7 | Applied; `alembic check` reports no drift |
-| Backend tests (`pytest -q`) | **32 passed, 0 failed, 0 skipped** |
+| Backend tests (`pytest -q`) | **91 passed, 0 failed, 0 skipped** |
 | Backend lint (`ruff check .`, `ruff format --check .`) | Passed |
-| Frontend tests (`npm run test`) | **14 passed, 0 failed, 0 skipped** |
+| Frontend tests (`npm run test`) | **26 passed, 0 failed, 0 skipped** |
 | Frontend lint (`npm run lint`, zero warnings) | Passed |
 | TypeScript (`npm run typecheck`) | Passed |
 | Frontend production build (`npm run build`) | Passed (non-blocking Vite >500 kB chunk-size advisory) |
 | Live API smoke test | Register 201, duplicate 409, invalid 422, login 200, `/auth/me` 200, org PATCH 200, refresh 200, logout 204, refresh after logout 401, unauth `/users/me` 401, CORS preflight 200 |
+| Live ingestion smoke test | PDF/DOCX/XLSX/CSV uploads 201 with correct checksums and COMPLETED jobs; byte-identical download; duplicate 409 with existing reference; `.exe` 415; unauth 401; cross-org GET/download 404; archive 200; soft-delete 204 with stored bytes retained |
 | Browser verification | Login through UI, overview, sidebar navigation, session restore after reload, mobile drawer, Swagger captured |
 
 This foundation is **not claimed to be production-secure**. See

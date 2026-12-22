@@ -10,7 +10,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-import app.models  # noqa: F401 - registers all models on Base.metadata
+import app.models
+import app.modules.ingestion.models  # noqa: F401 - ingestion tables
 from app.core.config import get_settings
 from app.db.base import Base
 

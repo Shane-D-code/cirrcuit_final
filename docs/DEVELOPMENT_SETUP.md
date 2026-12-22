@@ -141,6 +141,10 @@ Edit `backend/.env`:
   requires it to be `true`.
 - Update `FRONTEND_URL` and `CORS_ORIGINS` if the frontend origin is not
   `http://localhost:5173`.
+- Optionally override ingestion defaults: `DOCUMENT_STORAGE_PATH` (must live outside the
+  frontend tree; default `<project>/storage/documents`), `MAX_UPLOAD_PDF_BYTES` (25 MB),
+  `MAX_UPLOAD_DOCX_BYTES` (20 MB), `MAX_UPLOAD_XLSX_BYTES` (20 MB), `MAX_UPLOAD_CSV_BYTES`
+  (10 MB), `INGESTION_MAX_ATTEMPTS` (3) and `INGESTION_AUTO_PROCESS` (true).
 
 Never commit a real `backend/.env`, `frontend/.env`, or root `.env`. They are listed in `.gitignore`.
 
@@ -153,8 +157,12 @@ source .venv/bin/activate
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 alembic upgrade head
-alembic current          # expect: 0001_initial (head)
+alembic current          # expect: 0002_ingestion (head)
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+The ingestion storage directory (`DOCUMENT_STORAGE_PATH`, default `<project>/storage/documents`) is
+created automatically on first upload; it is git-ignored and never served over HTTP.
 ```
 
 Without activating the venv, the equivalent commands are `.venv/bin/python -m pip ...`,

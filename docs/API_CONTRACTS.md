@@ -396,7 +396,104 @@ newest first (`created_at DESC, id DESC`). `limit` is an integer `1–100` (defa
 Other outcomes: `401`, `422 validation_error` when `limit` is outside `1–100` or not numeric.
 No update, delete or create endpoint for audit events exists.
 
-## 7. Root utility endpoint
+## 7. Document ingestion
+
+Batch 02 Prompt 01 adds the `/api/v1/ingestion/*` contract. All endpoints require authentication;
+reads are scoped to the caller's organisation; write endpoints require `ADMIN`, `ANALYST` or
+`OPERATOR`. Storage keys and filesystem paths are never returned to clients.
+
+### `POST /ingestion/documents`
+
+Uploads a single industrial document as `multipart/form-data`. Form fields: `file` (required),
+optional `document_category`, `description`, `source_reference`.
+
+**201 Created** for a new document:
+
+```json
+{
+  "document_id": "33333333-3333-4333-8333-333333333333",
+  "filename": "steel-assay.pdf",
+  "detected_format": "PDF",
+  "size": 2621440,
+  "checksum": "a475ec8b...d3e4bf3e",
+  "upload_status": "QUEUED",
+  "processing_job_id": "44444444-4444-4444-8444-444444444444",
+  "processing_status": "QUEUED"
+}
+```
+
+**409 Conflict** when the SHA-256 checksum already exists in the caller's organisation:
+
+```json
+{
+  "error": {
+    "code": "duplicate_document",
+    "message": "This document already exists in your organisation.",
+    "details": {
+      "document_id": "33333333-3333-4333-8333-333333333333",
+      "filename": "steel-assay.pdf",
+      "processing_status": "COMPLETED"
+    }
+  }
+}
+```
+
+Other outcomes: `401`, `403` (insufficient role), `413` (oversized), `415` (unsupported format, MIME
+or signature mismatch), `422` (empty or invalid file).
+
+### `GET /ingestion/documents`
+
+Lists the caller's organisation's documents. Query parameters: `page`, `page_size` (max 100),
+`search` (filename substring), `format` (PDF/DOCX/XLSX/CSV), `status` (ACTIVE/ARCHIVED/DELETED),
+`processing_status`, `date_from`, `date_to`, `sort_by`, `sort_order`. Soft-deleted documents are
+excluded unless `status=DELETED` is requested explicitly.
+
+**200 OK** body: `{ items, total, page, page_size, total_pages }`. Items never include storage keys
+or filesystem paths.
+
+### `GET /ingestion/documents/{document_id}`
+
+Returns document metadata, detected format, size, SHA-256 checksum, registry and processing status,
+plus the latest job. `404` when the document does not exist in the caller's organisation (no
+existence leakage across organisations).
+
+### `GET /ingestion/documents/{document_id}/download`
+
+Streams the original stored bytes. Verifies authentication, organisation ownership and document
+status before streaming. Sets `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff`
+and `Cache-Control: private, no-store`. `404` for unknown or foreign documents.
+
+### `POST /ingestion/documents/{document_id}/archive`
+
+Archives the document without deleting the stored original. Requires `ADMIN`/`ANALYST`/`OPERATOR`.
+Idempotent: archiving an already-archived document is a no-op returning `200`.
+
+### `DELETE /ingestion/documents/{document_id}`
+
+Soft-deletes (`status = DELETED`, `deleted_at` set) and retains the stored original for retention.
+Requires `ADMIN`/`ANALYST`/`OPERATOR`. Physical deletion happens only through the explicit
+retention purge operation (not exposed over HTTP).
+
+### `GET /ingestion/jobs`
+
+Lists the caller's organisation's ingestion jobs. Parameters: `page`, `page_size` (max 100),
+`document_id`, `status`, `job_type`.
+
+### `GET /ingestion/jobs/{job_id}`
+
+Returns a single job: status, progress percentage, current stage, attempt count, error code/message,
+duration and timestamps.
+
+### `GET /ingestion/documents/{document_id}/jobs`
+
+Lists jobs for a document within the caller's organisation.
+
+### `GET /ingestion/documents/{document_id}/events`
+
+Returns chronological processing events (uploaded, validated, queued, processing started/completed,
+failed) with stage, message and JSON metadata.
+
+## 8. Root utility endpoint
 
 `GET /` (outside `/api/v1`, not in OpenAPI schema) returns service metadata:
 
@@ -409,7 +506,7 @@ No update, delete or create endpoint for audit events exists.
 }
 ```
 
-## 8. Token lifecycle summary
+## 9. Token lifecycle summary
 
 ```text
 POST /auth/login
@@ -431,7 +528,7 @@ Access tokens are stateless and expire after `ACCESS_TOKEN_EXPIRE_MINUTES` (defa
 organisation active status are re-checked from the database on every authenticated request, so
 deactivation takes effect immediately even if an access token has not yet expired.
 
-## 9. Frontend contract mapping
+## 10. Frontend contract mapping
 
 | Frontend module | Endpoint(s) |
 |---|---|
@@ -440,12 +537,13 @@ deactivation takes effect immediately even if an access token has not yet expire
 | `services/organisation.service.ts` | `GET /organisations/me`, `PATCH /organisations/me` |
 | `services/audit.service.ts` | `GET /audit-events?limit=N` |
 | `services/health.service.ts` | `GET /health`, `GET /health/ready` (accepts `200` or `503` for structured rendering) |
+| `services/ingestion.service.ts` | `POST /ingestion/documents`, `GET /ingestion/documents`, `GET /ingestion/documents/{id}`, `GET /ingestion/documents/{id}/download`, `POST /ingestion/documents/{id}/archive`, `DELETE /ingestion/documents/{id}`, `GET /ingestion/jobs`, `GET /ingestion/jobs/{id}`, `GET /ingestion/documents/{id}/jobs`, `GET /ingestion/documents/{id}/events` |
 
 `VITE_API_BASE_URL` must point at the backend `/api/v1` root (default
 `http://localhost:8000/api/v1`). If backend ports change, update `VITE_API_BASE_URL`,
 `FRONTEND_URL` and `CORS_ORIGINS` together.
 
-## 10. Contract evolution rules
+## 11. Contract evolution rules
 
 - Additive fields may be introduced within `/api/v1`; clients must ignore unknown response fields
   (TypeScript types describe the fields they consume).

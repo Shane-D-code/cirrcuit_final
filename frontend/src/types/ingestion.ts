@@ -1,0 +1,161 @@
+export type DocumentFormat = 'PDF' | 'DOCX' | 'XLSX' | 'CSV';
+
+export type DocumentStatus = 'ACTIVE' | 'ARCHIVED' | 'DELETED';
+
+export type ProcessingStatus =
+  | 'UPLOADED'
+  | 'QUEUED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'FAILED';
+
+export type IngestionJobStatus =
+  | 'QUEUED'
+  | 'RUNNING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export const TERMINAL_JOB_STATUSES: IngestionJobStatus[] = [
+  'COMPLETED',
+  'PARTIAL',
+  'FAILED',
+  'CANCELLED',
+];
+
+export const TERMINAL_PROCESSING_STATUSES: ProcessingStatus[] = [
+  'COMPLETED',
+  'PARTIAL',
+  'FAILED',
+];
+
+export interface IngestionDocument {
+  id: string;
+  organisation_id: string;
+  uploaded_by: string;
+  uploaded_by_name?: string | null;
+  original_filename: string;
+  mime_type: string;
+  detected_format: DocumentFormat;
+  file_extension: string;
+  file_size_bytes: number;
+  sha256_checksum: string;
+  status: DocumentStatus;
+  processing_status: ProcessingStatus;
+  upload_source: string;
+  document_category?: string | null;
+  description?: string | null;
+  source_reference?: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at?: string | null;
+  latest_job?: IngestionJob | null;
+}
+
+export interface IngestionDocumentList {
+  items: IngestionDocument[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface DocumentUploadResponse {
+  document_id: string;
+  filename: string;
+  detected_format: DocumentFormat;
+  size: number;
+  checksum: string;
+  upload_status: ProcessingStatus;
+  processing_job_id: string;
+  processing_status: ProcessingStatus;
+}
+
+export interface IngestionJob {
+  id: string;
+  organisation_id: string;
+  document_id: string;
+  job_type: string;
+  status: IngestionJobStatus;
+  progress_percentage: number;
+  current_stage: string | null;
+  attempt_count: number;
+  max_attempts: number;
+  error_code: string | null;
+  error_message: string | null;
+  duration_ms: number | null;
+  created_at: string;
+  started_at: string | null;
+  completed_at: string | null;
+  updated_at: string;
+}
+
+export interface IngestionJobList {
+  items: IngestionJob[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
+}
+
+export interface ProcessingEvent {
+  id: string;
+  organisation_id: string;
+  document_id: string;
+  job_id: string | null;
+  event_type: string;
+  stage: string | null;
+  message: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface IngestionUploadMetadata {
+  document_category?: string | null;
+  description?: string | null;
+  source_reference?: string | null;
+}
+
+export interface IngestionFileProgress {
+  file: File;
+  status: 'idle' | 'uploading' | 'completed' | 'failed' | 'duplicate';
+  progress: number;
+  error?: string;
+  documentId?: string;
+  jobId?: string;
+  response?: DocumentUploadResponse;
+}
+
+export const UPLOAD_ACCEPT = '.pdf,.docx,.xlsx,.csv';
+
+export const MAX_FILE_SIZES: Record<DocumentFormat, number> = {
+  PDF: 25 * 1024 * 1024,
+  DOCX: 20 * 1024 * 1024,
+  XLSX: 20 * 1024 * 1024,
+  CSV: 10 * 1024 * 1024,
+};
+
+export const FORMAT_LABELS: Record<DocumentFormat, string> = {
+  PDF: 'PDF report',
+  DOCX: 'Word document',
+  XLSX: 'Excel spreadsheet',
+  CSV: 'CSV dataset',
+};
+
+export function formatForFile(file: File): DocumentFormat | null {
+  const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+  switch (extension) {
+    case '.pdf':
+      return 'PDF';
+    case '.docx':
+      return 'DOCX';
+    case '.xlsx':
+      return 'XLSX';
+    case '.csv':
+      return 'CSV';
+    default:
+      return null;
+  }
+}

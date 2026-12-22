@@ -62,12 +62,14 @@ backend/app/
 │   ├── dependencies.py     get_db, bearer auth, get_current_user, require_roles, service factories
 │   └── v1/
 │       ├── router.py       aggregates feature routers
-│       └── endpoints/      health.py, auth.py, users.py, organisations.py, audit_events.py
+│       └── endpoints/      health.py, auth.py, users.py, organisations.py, audit_events.py, ingestion.py
 ├── services/               AuthService, UserService, OrganisationService, AuditService
 ├── repositories/           OrganisationRepository, UserRepository, RefreshTokenRepository, AuditEventRepository
 ├── models/                 SQLAlchemy 2 mapped classes
 ├── schemas/                Pydantic v2 request/response contracts
 ├── db/                     Base + mixins, engine, SessionLocal, get_db
+├── modules/ingestion/      document ingestion domain: models, repositories, service, storage,
+│                           validators, processors, workers, schemas (Batch 02 Prompt 01)
 └── tests/                  pytest suite with isolated PostgreSQL test database
 ```
 
@@ -364,6 +366,12 @@ A new CIRCUIT domain module should follow this path:
    hooks and components. Replace the corresponding placeholder page.
 8. Update `docs/API_CONTRACTS.md`, `docs/DATABASE_SCHEMA.md` and the roadmap.
 
+The ingestion module (`app/modules/ingestion`, Batch 02 Prompt 01) is the first domain module
+built on this pattern: tenant-scoped repositories, a service layer behind thin endpoints, UUID +
+organisation-scoped storage, persisted ingestion jobs with bounded retries, and processing events.
+Prompt 02 will plug scientific extraction into the processor interface and the verified document
+registry it establishes.
+
 Existing interfaces (`CurrentUser`, `AdminUser`, service factories, error envelope, audit helper,
 frontend query client, route guard, layout) are stable extension points and should remain
 backward-compatible within `/api/v1`.
@@ -382,3 +390,5 @@ backward-compatible within `/api/v1`.
 - Frontend bundle is a single chunk (~543 kB minified, ~167 kB gzip) with a Vite size advisory;
   route-level code splitting is a sensible later optimisation once placeholder pages gain weight.
 - Search, notifications and geospatial rendering are foundations/placeholders only.
+- Ingestion jobs run in-process (FastAPI background threads, replaceable worker interface); this is
+  appropriate for the local prototype but not a distributed production worker.
