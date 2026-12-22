@@ -27,6 +27,7 @@ from app.modules.ingestion.repositories.event_repository import (
     DocumentProcessingEventRepository,
 )
 from app.modules.ingestion.repositories.job_repository import IngestionJobRepository
+from app.modules.ingestion.services.extraction_service import ExtractionService
 from app.modules.ingestion.storage import DocumentStorage, get_document_storage
 from app.services.audit_service import record_audit_event
 
@@ -41,12 +42,14 @@ class IngestionJobRunner:
         session: Session,
         storage: DocumentStorage | None = None,
         processor: BasicIngestionProcessor | None = None,
+        extraction_service: ExtractionService | None = None,
         *,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._session = session
         self._storage = storage or get_document_storage()
         self._processor = processor or BasicIngestionProcessor(session, self._storage)
+        self._extraction_service = extraction_service
         self._jobs = IngestionJobRepository(session)
         self._documents = IndustrialDocumentRepository(session)
         self._events = DocumentProcessingEventRepository(session)
@@ -133,6 +136,30 @@ class IngestionJobRunner:
                 self._advance_stage(job, "REGISTER_INGESTION", 90)
                 self._processor.register_success(job, document)
 
+                # Extraction stage: run the scientific extraction pipeline and
+                # persist evidence-backed results. Extraction failures degrade
+                # the job to PARTIAL rather than failing ingestion itself.
+                extraction_result = None
+                if self._extraction_service is not None:
+                    self._advance_stage(job, "FORMAT_EXTRACTION", 95)
+                    try:
+                        extraction_result = self._extraction_service.extract_document(
+                            actor=None,
+                            document_id=document.id,
+                            skip_auth=True,
+                        )
+                        self._advance_stage(job, "PERSIST_EXTRACTION", 99)
+                    except Exception:
+                        logger.exception(
+                            "ingestion_job_extraction_degraded",
+                            extra={
+                                "event": "ingestion_job_extraction_degraded",
+                                "job_id": str(job.id),
+                                "document_id": str(document.id),
+                            },
+                        )
+                        document.processing_status = ProcessingStatus.PARTIAL
+
                 completed_at = self._clock()
                 duration_ms = max(0, int((time.perf_counter() - started) * 1000))
                 validate_job_transition(job.status, IngestionJobStatus.COMPLETED)
@@ -143,8 +170,12 @@ class IngestionJobRunner:
                 job.duration_ms = duration_ms
                 job.error_code = None
                 job.error_message = None
-                if document.processing_status is not ProcessingStatus.COMPLETED:
-                    document.processing_status = ProcessingStatus.COMPLETED
+                final_processing = (
+                    ProcessingStatus.PARTIAL
+                    if document.processing_status is ProcessingStatus.PARTIAL
+                    else ProcessingStatus.COMPLETED
+                )
+                document.processing_status = final_processing
                 self._add_event(
                     job,
                     ProcessingEventType.DOCUMENT_PROCESSING_COMPLETED,
@@ -153,6 +184,9 @@ class IngestionJobRunner:
                     metadata={
                         "attempt_count": job.attempt_count,
                         "duration_ms": duration_ms,
+                        "extraction_result_id": (
+                            str(extraction_result.id) if extraction_result else None
+                        ),
                     },
                 )
                 record_audit_event(
@@ -166,6 +200,9 @@ class IngestionJobRunner:
                         "job_id": str(job.id),
                         "duration_ms": duration_ms,
                         "attempt_count": job.attempt_count,
+                        "extraction_result_id": (
+                            str(extraction_result.id) if extraction_result else None
+                        ),
                     },
                 )
                 self._session.commit()
@@ -177,6 +214,9 @@ class IngestionJobRunner:
                         "document_id": str(document.id),
                         "duration_ms": duration_ms,
                         "attempt_count": job.attempt_count,
+                        "extraction_result_id": (
+                            str(extraction_result.id) if extraction_result else None
+                        ),
                     },
                 )
                 return job

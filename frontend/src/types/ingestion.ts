@@ -10,6 +10,8 @@ export type ProcessingStatus =
   | 'PARTIAL'
   | 'FAILED';
 
+export type ExtractionStatus = 'EXTRACTED' | 'AMBIGUOUS' | 'UNVERIFIED' | 'REJECTED';
+
 export type IngestionJobStatus =
   | 'QUEUED'
   | 'RUNNING'
@@ -158,4 +160,71 @@ export function formatForFile(file: File): DocumentFormat | null {
     default:
       return null;
   }
+}
+
+export interface ExtractedMaterial {
+  id: string;
+  name: string;
+  canonical_name?: string | null;
+  category_candidate?: string | null;
+  source_text: string;
+  page_number?: number | null;
+  confidence: number;
+  properties: ExtractedProperty[];
+}
+
+export interface ExtractedProperty {
+  id: string;
+  property_name: string;
+  canonical_property?: string | null;
+  raw_value: string;
+  numeric_value?: number | null;
+  raw_unit?: string | null;
+  canonical_unit?: string | null;
+  normalised_value?: number | null;
+  measurement_basis?: string | null;
+  source_text: string;
+  page_number?: number | null;
+  table_identifier?: string | null;
+  confidence: number;
+}
+
+export interface EvidenceRecord {
+  id: string;
+  document_id: string;
+  evidence_type: string;
+  page_number?: number | null;
+  section_heading?: string | null;
+  table_identifier?: string | null;
+  cell_reference?: string | null;
+  source_text?: string | null;
+  extraction_method?: string | null;
+  extraction_confidence?: number | null;
+  created_at: string;
+}
+
+export interface ExtractionResult {
+  id: string;
+  document_id: string;
+  status: ExtractionStatus;
+  extractor_version: string;
+  extraction_version: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+  duration_ms?: number | null;
+  summary: Record<string, unknown>;
+  materials: ExtractedMaterial[];
+  properties: ExtractedProperty[];
+  full_text: string;
+  has_scanned_pages: boolean;
+  warnings: string[];
+  errors: string[];
+  created_at: string;
+}
+
+export interface ExtractionStartResponse {
+  extraction_result_id: string;
+  job_id: string | null;
+  status: string;
+  message: string;
 }

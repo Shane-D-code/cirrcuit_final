@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.session import SessionLocal
+from app.modules.ingestion.extractors.router import ExtractorRouter
+from app.modules.ingestion.services.extraction_service import ExtractionService
 from app.modules.ingestion.storage import get_document_storage
 from app.modules.ingestion.workers.runner import (
     IngestionJobRunner,
@@ -19,7 +21,13 @@ logger = logging.getLogger("circuit.ingestion.scheduler")
 
 
 def run_ingestion_job_with_session(session: Session, job_id: UUID) -> None:
-    runner = IngestionJobRunner(session, get_document_storage())
+    storage = get_document_storage()
+    extraction_service = ExtractionService(
+        session, storage=storage, router=ExtractorRouter()
+    )
+    runner = IngestionJobRunner(
+        session, storage=storage, extraction_service=extraction_service
+    )
     runner.run_job(job_id)
 
 

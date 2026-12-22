@@ -7,6 +7,11 @@ import type {
   IngestionJobList,
   IngestionUploadMetadata,
   ProcessingEvent,
+  ExtractionResult,
+  ExtractionStartResponse,
+  ExtractedMaterial,
+  ExtractedProperty,
+  EvidenceRecord,
 } from '@/types/ingestion';
 import { getApiError } from '@/utils/apiError';
 
@@ -140,6 +145,53 @@ export const ingestionService = {
   createDownloadUrl(documentId: string): string {
     const url = `${apiClient.defaults.baseURL}${DOCUMENTS_PATH}/${documentId}/download`;
     return url;
+  },
+
+  async startExtraction(
+    documentId: string,
+    forceOcr: boolean = false
+  ): Promise<ExtractionStartResponse> {
+    const response = await apiClient.post<ExtractionStartResponse>(
+      `${DOCUMENTS_PATH}/${documentId}/extract`,
+      {},
+      { params: { force_ocr: forceOcr } }
+    );
+    return response.data;
+  },
+
+  async getExtraction(documentId: string): Promise<ExtractionResult> {
+    const response = await apiClient.get<ExtractionResult>(
+      `${DOCUMENTS_PATH}/${documentId}/extraction`
+    );
+    return response.data;
+  },
+
+  async getExtractionHistory(documentId: string): Promise<ExtractionResult[]> {
+    const response = await apiClient.get<ExtractionResult[]>(
+      `${DOCUMENTS_PATH}/${documentId}/extraction/history`
+    );
+    return response.data;
+  },
+
+  async getMaterials(documentId: string): Promise<ExtractedMaterial[]> {
+    const response = await apiClient.get<ExtractedMaterial[]>(
+      `${DOCUMENTS_PATH}/${documentId}/materials`
+    );
+    return response.data;
+  },
+
+  async getProperties(documentId: string): Promise<ExtractedProperty[]> {
+    const response = await apiClient.get<ExtractedProperty[]>(
+      `${DOCUMENTS_PATH}/${documentId}/properties`
+    );
+    return response.data;
+  },
+
+  async getEvidence(evidenceId: string): Promise<EvidenceRecord> {
+    const response = await apiClient.get<EvidenceRecord>(
+      `${DOCUMENTS_PATH}/evidence/${evidenceId}`
+    );
+    return response.data;
   },
 };
 

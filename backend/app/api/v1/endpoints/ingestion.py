@@ -19,12 +19,14 @@ from fastapi import (
 from fastapi.responses import StreamingResponse
 
 from app.api.dependencies import CurrentUser, DbSession, require_roles
+from app.core.exceptions import NotFoundError
 from app.models.user import User, UserRole
 from app.modules.ingestion.models.document import (
     DocumentFormat,
     DocumentStatus,
     ProcessingStatus,
 )
+from app.modules.ingestion.models.extraction import ExtractionStatus
 from app.modules.ingestion.models.job import IngestionJobStatus, IngestionJobType
 from app.modules.ingestion.schemas.document import (
     DocumentUploadResponse,
@@ -32,8 +34,20 @@ from app.modules.ingestion.schemas.document import (
     IngestionDocumentRead,
 )
 from app.modules.ingestion.schemas.event import ProcessingEventRead
+from app.modules.ingestion.schemas.evidence import EvidenceRecordRead
+from app.modules.ingestion.schemas.extraction import (
+    ExtractedMeasurementRead,
+    ExtractionResultList,
+    ExtractionResultRead,
+    ExtractionResultSummary,
+    ExtractionStartResponse,
+    MaterialCandidateRead,
+)
 from app.modules.ingestion.schemas.job import IngestionJobList, IngestionJobRead
-from app.modules.ingestion.services import IngestionService
+from app.modules.ingestion.services import (
+    ExtractionService,
+    IngestionService,
+)
 from app.modules.ingestion.workers.scheduler import BackgroundJobScheduler
 
 router = APIRouter(prefix="/ingestion", tags=["ingestion"])
@@ -278,3 +292,159 @@ def get_job(
     session: DbSession,
 ) -> IngestionJobRead:
     return IngestionService(session).get_job(actor, job_id)
+
+
+@router.post(
+    "/documents/{document_id}/extract",
+    response_model=ExtractionStartResponse,
+    summary="Start scientific extraction for an ingested document",
+)
+def extract_document(
+    document_id: uuid.UUID,
+    actor: UploadUser,
+    session: DbSession,
+    force_ocr: Annotated[bool, Query()] = False,
+) -> ExtractionStartResponse:
+    service = ExtractionService(session)
+    result = service.extract_document(actor, document_id, force_ocr=force_ocr)
+    return ExtractionStartResponse(
+        extraction_result_id=result.id,
+        job_id=None,
+        status=result.status.value,
+        message="Extraction completed.",
+    )
+
+
+@router.get(
+    "/documents/{document_id}/extraction",
+    response_model=ExtractionResultRead,
+    summary="Return the latest extraction result for a document",
+)
+def get_extraction(
+    document_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> ExtractionResultRead:
+    service = ExtractionService(session)
+    result = service._results.latest_for_document(actor.organisation_id, document_id)
+    if result is None:
+        raise NotFoundError(
+            "extraction_result_not_found", "No extraction result found."
+        )
+    detail = service.get_result_detail(actor, result.id)
+    return detail
+
+
+@router.get(
+    "/documents/{document_id}/extraction/history",
+    response_model=ExtractionResultList,
+    summary="Return versioned extraction history for a document",
+)
+def get_extraction_history(
+    document_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> ExtractionResultList:
+    service = ExtractionService(session)
+    items, total = service.list_results_for_document(
+        actor, document_id, page=page, page_size=page_size
+    )
+    return ExtractionResultList(
+        items=[ExtractionResultSummary.model_validate(item) for item in items],
+        total=total,
+        page=page,
+        page_size=page_size,
+        total_pages=(total + page_size - 1) // page_size if total else 0,
+    )
+
+
+@router.get(
+    "/documents/{document_id}/materials",
+    response_model=list[MaterialCandidateRead],
+    summary="Return extracted material candidates for a document",
+)
+def get_materials(
+    document_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> list[MaterialCandidateRead]:
+    service = ExtractionService(session)
+    result = service._results.latest_for_document(actor.organisation_id, document_id)
+    if result is None:
+        raise NotFoundError(
+            "extraction_result_not_found", "No extraction result found."
+        )
+    materials = service.list_materials_for_result(actor, result.id)
+    return [
+        MaterialCandidateRead(
+            name=m.material_name,
+            canonical_name=m.canonical_name,
+            category_candidate=m.material_category_candidate,
+            source_text=m.material_name,
+            page_number=None,
+            confidence=0.8
+            if m.extraction_status is ExtractionStatus.EXTRACTED
+            else 0.5,
+        )
+        for m in materials
+    ]
+
+
+@router.get(
+    "/documents/{document_id}/properties",
+    response_model=list[ExtractedMeasurementRead],
+    summary="Return extracted properties for a document",
+)
+def get_properties(
+    document_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> list[ExtractedMeasurementRead]:
+    service = ExtractionService(session)
+    result = service._results.latest_for_document(actor.organisation_id, document_id)
+    if result is None:
+        raise NotFoundError(
+            "extraction_result_not_found", "No extraction result found."
+        )
+    materials = service.list_materials_for_result(actor, result.id)
+    measurements: list[ExtractedMeasurementRead] = []
+    for material in materials:
+        properties = service.list_properties_for_material(actor, material.id)
+        for prop in properties:
+            measurements.append(
+                ExtractedMeasurementRead(
+                    property_name=prop.property_name,
+                    canonical_property=prop.canonical_property,
+                    raw_value=prop.raw_value,
+                    numeric_value=prop.numeric_value,
+                    raw_unit=prop.raw_unit,
+                    canonical_unit=prop.canonical_unit,
+                    normalised_value=prop.normalised_value,
+                    measurement_basis=prop.measurement_basis,
+                    source_text=prop.raw_value,
+                    page_number=None,
+                    table_identifier=None,
+                    confidence=0.8
+                    if prop.extraction_status is ExtractionStatus.EXTRACTED
+                    else 0.5,
+                )
+            )
+    return measurements
+
+
+@router.get(
+    "/documents/{document_id}/evidence/{evidence_id}",
+    response_model=EvidenceRecordRead,
+    summary="Return a specific evidence record",
+)
+def get_evidence(
+    document_id: uuid.UUID,
+    evidence_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> EvidenceRecordRead:
+    service = ExtractionService(session)
+    evidence = service.get_evidence(actor, evidence_id)
+    return EvidenceRecordRead.model_validate(evidence)

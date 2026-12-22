@@ -8,6 +8,16 @@ from app.modules.ingestion.models.event import (
     DocumentProcessingEvent,
     ProcessingEventType,
 )
+from app.modules.ingestion.models.extraction import (
+    EvidenceRecord,
+    EvidenceType,
+    ExtractedMaterial,
+    ExtractedProperty,
+    ExtractionJobStatus,
+    ExtractionJobType,
+    ExtractionResult,
+    ExtractionStatus,
+)
 from app.modules.ingestion.models.job import (
     ALLOWED_JOB_TRANSITIONS,
     IngestionJob,
@@ -21,6 +31,14 @@ __all__ = [
     "DocumentFormat",
     "DocumentProcessingEvent",
     "DocumentStatus",
+    "EvidenceRecord",
+    "EvidenceType",
+    "ExtractedMaterial",
+    "ExtractedProperty",
+    "ExtractionJobStatus",
+    "ExtractionJobType",
+    "ExtractionResult",
+    "ExtractionStatus",
     "IndustrialDocument",
     "IngestionJob",
     "IngestionJobStatus",
