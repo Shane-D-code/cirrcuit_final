@@ -12,7 +12,7 @@ def test_migrations_are_at_head_and_create_expected_schema(
     db_session: Session,
     alembic_head: str,
 ) -> None:
-    assert alembic_head == "0003_extraction"
+    assert alembic_head == "0004_orchestration"
 
     tables = set(
         db_session.scalars(

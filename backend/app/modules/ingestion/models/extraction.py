@@ -7,20 +7,26 @@ from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     DateTime,
     Enum,
     Float,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     text,
 )
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+
+if TYPE_CHECKING:
+    from app.modules.ingestion.models.job import IngestionJob
 
 
 class ExtractionStatus(StrEnum):
@@ -312,3 +318,202 @@ class EvidenceRecord(Base, UUIDPrimaryKeyMixin):
     )
 
     extraction_result: Mapped[ExtractionResult | None] = relationship()
+
+
+class JobStageStatus(StrEnum):
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    RETRY_WAIT = "RETRY_WAIT"
+
+
+class JobStage(Base, UUIDPrimaryKeyMixin):
+    """Stage-level execution history for a single ingestion job."""
+
+    __tablename__ = "job_stages"
+    __table_args__ = (
+        Index("ix_job_stages_job_id", "job_id"),
+        Index("ix_job_stages_stage_name", "stage_name"),
+        Index("ix_job_stages_status", "status"),
+        Index("ix_job_stages_job_stage", "job_id", "stage_name"),
+    )
+
+    job_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ingestion_jobs.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    stage_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[JobStageStatus] = mapped_column(
+        Enum(
+            JobStageStatus,
+            name="job_stage_status",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+        default=JobStageStatus.QUEUED,
+        server_default=text("'QUEUED'::job_stage_status"),
+    )
+    started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    duration_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    attempt_number: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
+    error_classification: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
+    )
+
+    job: Mapped[IngestionJob] = relationship(back_populates="stages")
+
+
+class ExtractionVersion(Base, UUIDPrimaryKeyMixin):
+    """An immutable, versioned extraction record for a document.
+
+    Reprocessing a document creates a new version; previous versions are
+    never overwritten so that scientific provenance is preserved.
+    """
+
+    __tablename__ = "extraction_versions"
+    __table_args__ = (
+        Index("ix_extraction_versions_result_id", "extraction_result_id"),
+        Index("ix_extraction_versions_document_id", "document_id"),
+        Index("ix_extraction_versions_organisation_id", "organisation_id"),
+        Index("ix_extraction_versions_active", "document_id", "is_active"),
+    )
+
+    extraction_result_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("extraction_results.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    organisation_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organisations.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    document_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("industrial_documents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    job_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("ingestion_jobs.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    pipeline_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    extractor_versions: Mapped[dict[str, Any]] = mapped_column(
+        "extractor_versions",
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+    ocr_engine: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    ocr_engine_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    config_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    triggered_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    triggered_by_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), nullable=True
+    )
+    creation_timestamp: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    extraction_status: Mapped[str] = mapped_column(String(32), nullable=False)
+
+    extraction_result: Mapped[ExtractionResult | None] = relationship()
+
+
+class QualityFindingSeverity(StrEnum):
+    INFO = "INFO"
+    WARNING = "WARNING"
+    ERROR = "ERROR"
+
+
+class QualityFinding(Base, UUIDPrimaryKeyMixin):
+    """A scientific quality gate finding for an extraction result."""
+
+    __tablename__ = "quality_findings"
+    __table_args__ = (
+        Index("ix_quality_findings_result_id", "extraction_result_id"),
+        Index("ix_quality_findings_document_id", "document_id"),
+        Index("ix_quality_findings_severity", "severity"),
+        Index("ix_quality_findings_blocks_downstream", "blocks_downstream_use"),
+    )
+
+    extraction_result_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("extraction_results.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    organisation_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("organisations.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    document_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("industrial_documents.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    finding_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    severity: Mapped[QualityFindingSeverity] = mapped_column(
+        Enum(
+            QualityFindingSeverity,
+            name="quality_finding_severity",
+            native_enum=True,
+            values_callable=_enum_values,
+        ),
+        nullable=False,
+    )
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    related_evidence_ids: Mapped[list[UUID]] = mapped_column(
+        "related_evidence_ids",
+        postgresql.ARRAY(PG_UUID(as_uuid=True)),
+        nullable=False,
+        default=list,
+        server_default=text("'{}'"),
+    )
+    related_property_ids: Mapped[list[UUID]] = mapped_column(
+        "related_property_ids",
+        postgresql.ARRAY(PG_UUID(as_uuid=True)),
+        nullable=False,
+        default=list,
+        server_default=text("'{}'"),
+    )
+    blocks_downstream_use: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
+    )
+
+
+class QualityFindingOutcome(StrEnum):
+    PASS = "PASS"
+    PASS_WITH_WARNINGS = "PASS_WITH_WARNINGS"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+    FAIL = "FAIL"

@@ -3,5 +3,11 @@ from app.modules.ingestion.services.ingestion_service import (
     IngestionService,
     UploadResult,
 )
+from app.modules.ingestion.services.orchestrator import IngestionOrchestrator
 
-__all__ = ["ExtractionService", "IngestionService", "UploadResult"]
+__all__ = [
+    "ExtractionService",
+    "IngestionOrchestrator",
+    "IngestionService",
+    "UploadResult",
+]

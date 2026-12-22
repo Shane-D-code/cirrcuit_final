@@ -26,7 +26,12 @@ from app.modules.ingestion.models.document import (
     DocumentStatus,
     ProcessingStatus,
 )
-from app.modules.ingestion.models.extraction import ExtractionStatus
+from app.modules.ingestion.models.extraction import (
+    ExtractionStatus,
+    ExtractionVersion,
+    JobStage,
+    QualityFinding,
+)
 from app.modules.ingestion.models.job import IngestionJobStatus, IngestionJobType
 from app.modules.ingestion.schemas.document import (
     DocumentUploadResponse,
@@ -41,11 +46,23 @@ from app.modules.ingestion.schemas.extraction import (
     ExtractionResultRead,
     ExtractionResultSummary,
     ExtractionStartResponse,
+    ExtractionVersionCompare,
+    ExtractionVersionRead,
+    JobCancelResponse,
+    JobRetryResponse,
+    JobStageList,
+    JobStageRead,
     MaterialCandidateRead,
+    QualityFindingList,
+    QualityFindingRead,
 )
-from app.modules.ingestion.schemas.job import IngestionJobList, IngestionJobRead
+from app.modules.ingestion.schemas.job import (
+    IngestionJobList,
+    IngestionJobRead,
+)
 from app.modules.ingestion.services import (
     ExtractionService,
+    IngestionOrchestrator,
     IngestionService,
 )
 from app.modules.ingestion.workers.scheduler import BackgroundJobScheduler
@@ -448,3 +465,204 @@ def get_evidence(
     service = ExtractionService(session)
     evidence = service.get_evidence(actor, evidence_id)
     return EvidenceRecordRead.model_validate(evidence)
+
+
+@router.get(
+    "/documents/{document_id}/stages",
+    response_model=JobStageList,
+    summary="Return processing stages for a document's latest job",
+)
+def get_document_stages(
+    document_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> JobStageList:
+    service = IngestionOrchestrator(session)
+    job = service._jobs.get_for_organisation(actor.organisation_id, document_id)
+    if job is None:
+        raise NotFoundError("job_not_found", "Job not found.")
+    stages = (
+        service._session.query(JobStage)
+        .filter(JobStage.job_id == job.id)
+        .order_by(JobStage.created_at)
+        .all()
+    )
+    return JobStageList(
+        items=[JobStageRead.model_validate(s) for s in stages],
+        total=len(stages),
+    )
+
+
+@router.get(
+    "/jobs/{job_id}/stages",
+    response_model=JobStageList,
+    summary="Return processing stages for a job",
+)
+def get_job_stages(
+    job_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> JobStageList:
+    service = IngestionOrchestrator(session)
+    job = service._jobs.get_for_organisation(actor.organisation_id, job_id)
+    if job is None:
+        raise NotFoundError("job_not_found", "Job not found.")
+    stages = (
+        service._session.query(JobStage)
+        .filter(JobStage.job_id == job.id)
+        .order_by(JobStage.created_at)
+        .all()
+    )
+    return JobStageList(
+        items=[JobStageRead.model_validate(s) for s in stages],
+        total=len(stages),
+    )
+
+
+@router.post(
+    "/jobs/{job_id}/retry",
+    response_model=JobRetryResponse,
+    summary="Retry a failed or partial ingestion job",
+)
+def retry_job(
+    job_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> JobRetryResponse:
+    service = IngestionOrchestrator(session)
+    job = service.retry_job(actor, job_id)
+    return JobRetryResponse(
+        job_id=job.id,
+        status=job.status.value,
+        message="Job retried.",
+    )
+
+
+@router.post(
+    "/jobs/{job_id}/cancel",
+    response_model=JobCancelResponse,
+    summary="Cancel a running or queued ingestion job",
+)
+def cancel_job(
+    job_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> JobCancelResponse:
+    service = IngestionOrchestrator(session)
+    job = service.cancel_job(actor, job_id)
+    return JobCancelResponse(
+        job_id=job.id,
+        status=job.status.value,
+        message="Job cancelled.",
+    )
+
+
+@router.post(
+    "/documents/{document_id}/reprocess",
+    response_model=JobRetryResponse,
+    summary="Request reprocessing of a document",
+)
+def reprocess_document(
+    document_id: uuid.UUID,
+    actor: UploadUser,
+    session: DbSession,
+) -> JobRetryResponse:
+    service = IngestionOrchestrator(session)
+    job = service.create_extraction_job(actor, document_id)
+    service.run_job(job.id)
+    return JobRetryResponse(
+        job_id=job.id,
+        status=job.status.value,
+        message="Reprocessing started.",
+    )
+
+
+@router.get(
+    "/documents/{document_id}/extraction/compare",
+    response_model=ExtractionVersionCompare,
+    summary="Compare two extraction versions",
+)
+def compare_extraction_versions(
+    document_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+    from_version: uuid.UUID = Query(alias="from"),  # noqa: B008
+    to_version: uuid.UUID = Query(alias="to"),  # noqa: B008
+) -> ExtractionVersionCompare:
+    service = IngestionOrchestrator(session)
+    v_from = (
+        service._session.query(ExtractionVersion)
+        .filter(
+            ExtractionVersion.id == from_version,
+            ExtractionVersion.document_id == document_id,
+        )
+        .first()
+    )
+    v_to = (
+        service._session.query(ExtractionVersion)
+        .filter(
+            ExtractionVersion.id == to_version,
+            ExtractionVersion.document_id == document_id,
+        )
+        .first()
+    )
+    if v_from is None or v_to is None:
+        raise NotFoundError(
+            "extraction_version_not_found", "One or both extraction versions not found."
+        )
+
+    from_materials = {m.material_name for m in v_from.extraction_result.materials}
+    to_materials = {m.material_name for m in v_to.extraction_result.materials}
+    from_props = {
+        (m.material_name, p.property_name)
+        for m in v_from.extraction_result.materials
+        for p in m.properties
+    }
+    to_props = {
+        (m.material_name, p.property_name)
+        for m in v_to.extraction_result.materials
+        for p in m.properties
+    }
+
+    return ExtractionVersionCompare(
+        from_version=ExtractionVersionRead.model_validate(v_from),
+        to_version=ExtractionVersionRead.model_validate(v_to),
+        materials_added=list(to_materials - from_materials),
+        materials_removed=list(from_materials - to_materials),
+        properties_added=list(to_props - from_props),
+        properties_removed=list(from_props - to_props),
+        properties_changed=[
+            {
+                "material": k[0],
+                "property": k[1],
+            }
+            for k in (from_props & to_props)
+        ],
+    )
+
+
+@router.get(
+    "/documents/{document_id}/quality-findings",
+    response_model=QualityFindingList,
+    summary="Return quality findings for a document's latest extraction",
+)
+def get_quality_findings(
+    document_id: uuid.UUID,
+    actor: CurrentUser,
+    session: DbSession,
+) -> QualityFindingList:
+    service = IngestionOrchestrator(session)
+    result = service._results.latest_for_document(actor.organisation_id, document_id)
+    if result is None:
+        raise NotFoundError(
+            "extraction_result_not_found", "No extraction result found."
+        )
+    findings = (
+        service._session.query(QualityFinding)
+        .filter(QualityFinding.extraction_result_id == result.id)
+        .all()
+    )
+    return QualityFindingList(
+        items=[QualityFindingRead.model_validate(f) for f in findings],
+        total=len(findings),
+    )

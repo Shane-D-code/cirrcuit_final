@@ -15,9 +15,11 @@ export type ExtractionStatus = 'EXTRACTED' | 'AMBIGUOUS' | 'UNVERIFIED' | 'REJEC
 export type IngestionJobStatus =
   | 'QUEUED'
   | 'RUNNING'
+  | 'RETRY_WAIT'
   | 'COMPLETED'
   | 'PARTIAL'
   | 'FAILED'
+  | 'CANCEL_REQUESTED'
   | 'CANCELLED';
 
 export const TERMINAL_JOB_STATUSES: IngestionJobStatus[] = [
@@ -228,3 +230,114 @@ export interface ExtractionStartResponse {
   status: string;
   message: string;
 }
+
+export interface JobStage {
+  id: string;
+  job_id: string;
+  stage_name: string;
+  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'FAILED' | 'CANCELLED' | 'RETRY_WAIT';
+  started_at: string | null;
+  completed_at: string | null;
+  duration_ms: number | null;
+  attempt_number: number;
+  error_classification: string | null;
+  error_code: string | null;
+  message: string | null;
+  created_at: string;
+}
+
+export interface JobStageList {
+  items: JobStage[];
+  total: number;
+}
+
+export interface QualityFinding {
+  id: string;
+  extraction_result_id: string;
+  organisation_id: string;
+  document_id: string;
+  finding_code: string;
+  severity: 'INFO' | 'WARNING' | 'ERROR';
+  description: string;
+  related_evidence_ids: string[];
+  related_property_ids: string[];
+  blocks_downstream_use: boolean;
+  created_at: string;
+}
+
+export interface QualityFindingList {
+  items: QualityFinding[];
+  total: number;
+}
+
+export interface ExtractionVersion {
+  id: string;
+  extraction_result_id: string;
+  organisation_id: string;
+  document_id: string;
+  job_id: string | null;
+  pipeline_version: string;
+  extractor_versions: Record<string, unknown>;
+  ocr_engine: string | null;
+  ocr_engine_version: string | null;
+  config_fingerprint: string | null;
+  triggered_by: string | null;
+  triggered_by_user_id: string | null;
+  creation_timestamp: string;
+  is_active: boolean;
+  extraction_status: string;
+  created_at: string;
+}
+
+export interface ExtractionVersionCompare {
+  from_version: ExtractionVersion;
+  to_version: ExtractionVersion;
+  materials_added: string[];
+  materials_removed: string[];
+  properties_added: string[];
+  properties_removed: string[];
+  properties_changed: Array<{ material: string; property: string }>;
+}
+
+export interface ExtractionVersionList {
+  items: ExtractionVersion[];
+  total: number;
+}
+
+export interface JobRetryResponse {
+  job_id: string;
+  status: string;
+  message: string;
+}
+
+export interface JobCancelResponse {
+  job_id: string;
+  status: string;
+  message: string;
+}
+
+export type QualityFindingOutcome =
+  | 'PASS'
+  | 'PASS_WITH_WARNINGS'
+  | 'NEEDS_REVIEW'
+  | 'FAIL';
+
+export interface ExtractionResult {
+  id: string;
+  document_id: string;
+  status: ExtractionStatus;
+  extractor_version: string;
+  extraction_version: string;
+  started_at?: string | null;
+  completed_at?: string | null;
+  duration_ms?: number | null;
+  summary: Record<string, unknown>;
+  materials: ExtractedMaterial[];
+  properties: ExtractedProperty[];
+  full_text: string;
+  has_scanned_pages: boolean;
+  warnings: string[];
+  errors: string[];
+  created_at: string;
+}
+

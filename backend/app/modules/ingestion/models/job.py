@@ -24,6 +24,7 @@ from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 if TYPE_CHECKING:
     from app.modules.ingestion.models.document import IndustrialDocument
     from app.modules.ingestion.models.event import DocumentProcessingEvent
+    from app.modules.ingestion.models.extraction import JobStage
 
 
 class IngestionJobType(StrEnum):
@@ -33,9 +34,11 @@ class IngestionJobType(StrEnum):
 class IngestionJobStatus(StrEnum):
     QUEUED = "QUEUED"
     RUNNING = "RUNNING"
+    RETRY_WAIT = "RETRY_WAIT"
     COMPLETED = "COMPLETED"
     PARTIAL = "PARTIAL"
     FAILED = "FAILED"
+    CANCEL_REQUESTED = "CANCEL_REQUESTED"
     CANCELLED = "CANCELLED"
 
 
@@ -48,11 +51,18 @@ ALLOWED_JOB_TRANSITIONS: dict[IngestionJobStatus, frozenset[IngestionJobStatus]]
             IngestionJobStatus.COMPLETED,
             IngestionJobStatus.PARTIAL,
             IngestionJobStatus.FAILED,
-            IngestionJobStatus.CANCELLED,
+            IngestionJobStatus.RETRY_WAIT,
+            IngestionJobStatus.CANCEL_REQUESTED,
         }
     ),
+    IngestionJobStatus.RETRY_WAIT: frozenset(
+        {IngestionJobStatus.RUNNING, IngestionJobStatus.CANCELLED}
+    ),
     # A failed job may be requeued for a bounded retry attempt only.
-    IngestionJobStatus.FAILED: frozenset({IngestionJobStatus.QUEUED}),
+    IngestionJobStatus.FAILED: frozenset(
+        {IngestionJobStatus.QUEUED, IngestionJobStatus.RETRY_WAIT}
+    ),
+    IngestionJobStatus.CANCEL_REQUESTED: frozenset({IngestionJobStatus.CANCELLED}),
     IngestionJobStatus.COMPLETED: frozenset(),
     IngestionJobStatus.PARTIAL: frozenset(),
     IngestionJobStatus.CANCELLED: frozenset(),
@@ -146,9 +156,26 @@ class IngestionJob(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Retry and cancellation tracking for reliable orchestration.
+    retry_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    next_retry_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    cancellation_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    error_classification: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     document: Mapped[IndustrialDocument] = relationship(back_populates="jobs")
     events: Mapped[list[DocumentProcessingEvent]] = relationship(
         back_populates="job",
         passive_deletes=True,
+    )
+    stages: Mapped[list[JobStage]] = relationship(
+        back_populates="job",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="JobStage.created_at",
     )

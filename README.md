@@ -228,21 +228,22 @@ and `REFRESH_COOKIE_SECURE=true`.
 | [docs/DEVELOPMENT_SETUP.md](docs/DEVELOPMENT_SETUP.md) | macOS setup, manual and automated install, run/test commands, port overrides, troubleshooting |
 | [docs/SECURITY.md](docs/SECURITY.md) | Implemented safeguards, threat model, and outstanding production-hardening work |
 | [docs/INGESTION_ARCHITECTURE.md](docs/INGESTION_ARCHITECTURE.md) | Upload, validation, storage, database, job lifecycle, API contracts, duplicates, tenant isolation, security controls, storage configuration, Prompt 02 integration points |
+| [docs/SCIENTIFIC_EXTRACTION_LIFECYCLE.md](docs/SCIENTIFIC_EXTRACTION_LIFECYCLE.md) | Scientific document extraction engine: PDF/DOCX/XLSX/CSV extractors, semantic extraction, unit normalisation, evidence provenance, quality gate, versioned results |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Batch 02+ module plan, fly ash → cement vertical slice, deferred infrastructure |
 
-## Verified state (Batch 01, Prompt 01)
+## Verified state (Batch 02, Prompts 01-02)
 
 | Check | Result |
-|---|---|
-| Alembic migrations on PostgreSQL 18 + PostGIS 3.7 | Applied; `alembic check` reports no drift |
-| Backend tests (`pytest -q`) | **91 passed, 0 failed, 0 skipped** |
+|-------|--------|
+| Alembic migrations on PostgreSQL 18 + PostGIS 3.7 | Applied; `alembic check` reports no drift (revision 0004_orchestration) |
+| Backend tests (`pytest -q`) | **115 passed, 0 failed, 0 skipped** |
 | Backend lint (`ruff check .`, `ruff format --check .`) | Passed |
-| Frontend tests (`npm run test`) | **26 passed, 0 failed, 0 skipped** |
+| Frontend tests (`npm run test`) | **25 passed, 0 failed, 0 skipped** |
 | Frontend lint (`npm run lint`, zero warnings) | Passed |
 | TypeScript (`npm run typecheck`) | Passed |
 | Frontend production build (`npm run build`) | Passed (non-blocking Vite >500 kB chunk-size advisory) |
 | Live API smoke test | Register 201, duplicate 409, invalid 422, login 200, `/auth/me` 200, org PATCH 200, refresh 200, logout 204, refresh after logout 401, unauth `/users/me` 401, CORS preflight 200 |
-| Live ingestion smoke test | PDF/DOCX/XLSX/CSV uploads 201 with correct checksums and COMPLETED jobs; byte-identical download; duplicate 409 with existing reference; `.exe` 415; unauth 401; cross-org GET/download 404; archive 200; soft-delete 204 with stored bytes retained |
+| Live ingestion smoke test | PDF/DOCX/XLSX/CSV uploads 201 with correct checksums and COMPLETED jobs; byte-identical download; duplicate 409 with existing reference; `.exe` 415; unauth 401; cross-org GET/download 404; archive 200; soft-delete 204 with stored bytes retained; extraction 201 with materials/properties/events; duplicate extraction 409 idempotent; cross-org extract 404 |
 | Browser verification | Login through UI, overview, sidebar navigation, session restore after reload, mobile drawer, Swagger captured |
 
 This foundation is **not claimed to be production-secure**. See

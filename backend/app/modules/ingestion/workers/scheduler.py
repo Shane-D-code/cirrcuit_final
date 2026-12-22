@@ -10,25 +10,18 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.modules.ingestion.extractors.router import ExtractorRouter
-from app.modules.ingestion.services.extraction_service import ExtractionService
+from app.modules.ingestion.services.orchestrator import IngestionOrchestrator
 from app.modules.ingestion.storage import get_document_storage
-from app.modules.ingestion.workers.runner import (
-    IngestionJobRunner,
-    recover_interrupted_jobs,
-)
 
 logger = logging.getLogger("circuit.ingestion.scheduler")
 
 
 def run_ingestion_job_with_session(session: Session, job_id: UUID) -> None:
     storage = get_document_storage()
-    extraction_service = ExtractionService(
+    orchestrator = IngestionOrchestrator(
         session, storage=storage, router=ExtractorRouter()
     )
-    runner = IngestionJobRunner(
-        session, storage=storage, extraction_service=extraction_service
-    )
-    runner.run_job(job_id)
+    orchestrator.run_job(job_id)
 
 
 def run_ingestion_job(job_id: UUID) -> None:
@@ -68,7 +61,10 @@ def recover_and_dispatch_jobs() -> list[UUID]:
         return []
     session = SessionLocal()
     try:
-        queued_ids = recover_interrupted_jobs(session)
+        orchestrator = IngestionOrchestrator(
+            session, storage=get_document_storage(), router=ExtractorRouter()
+        )
+        queued_ids = orchestrator.recover_interrupted_jobs(session)
     except Exception:
         session.rollback()
         logger.exception(

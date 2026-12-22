@@ -493,6 +493,73 @@ Lists jobs for a document within the caller's organisation.
 Returns chronological processing events (uploaded, validated, queued, processing started/completed,
 failed) with stage, message and JSON metadata.
 
+### `POST /ingestion/documents/{document_id}/extract`
+
+Starts scientific extraction for an ingested document. Requires `ADMIN`/`ANALYST`/`OPERATOR`.
+Idempotent: returns the existing active job if one exists for this document.
+
+**200 OK** body:
+
+```json
+{
+  "extraction_result_id": "33333333-3333-4333-8333-333333333333",
+  "job_id": "44444444-4444-4444-8444-444444444444",
+  "status": "EXTRACTED",
+  "message": "Extraction completed."
+}
+```
+
+### `POST /ingestion/documents/{document_id}/reprocess`
+
+Requests reprocessing of a document, creating a new extraction version. Requires
+`ADMIN`/`ANALYST`/`OPERATOR`.
+
+### `GET /ingestion/documents/{document_id}/extraction`
+
+Returns the latest extraction result for a document, including materials, properties,
+processing stages, and quality findings. `404` when no extraction exists.
+
+### `GET /ingestion/documents/{document_id}/extraction/history`
+
+Returns versioned extraction history for a document. Parameters: `page`, `page_size` (max 100).
+
+### `GET /ingestion/documents/{document_id}/extraction/compare?from={id}&to={id}`
+
+Compares two extraction versions, returning added/removed materials and properties.
+
+### `GET /ingestion/documents/{document_id}/materials`
+
+Returns extracted material candidates for a document's latest extraction.
+
+### `GET /ingestion/documents/{document_id}/properties`
+
+Returns extracted properties for a document's latest extraction, including raw values,
+units, normalised values, and evidence references.
+
+### `GET /ingestion/documents/{document_id}/quality-findings`
+
+Returns quality gate findings for a document's latest extraction.
+
+### `GET /ingestion/documents/{document_id}/evidence/{evidence_id}`
+
+Returns a specific evidence record with provenance details.
+
+### `GET /ingestion/documents/{document_id}/stages`
+
+Returns processing stages for a document's latest ingestion job.
+
+### `GET /ingestion/jobs/{job_id}/stages`
+
+Returns processing stages for a specific ingestion job.
+
+### `POST /ingestion/jobs/{job_id}/retry`
+
+Retries a failed or partial ingestion job. Requires `ADMIN`/`ANALYST`/`OPERATOR`.
+
+### `POST /ingestion/jobs/{job_id}/cancel`
+
+Cancels a running or queued ingestion job. Requires `ADMIN`/`ANALYST`/`OPERATOR`.
+
 ## 8. Root utility endpoint
 
 `GET /` (outside `/api/v1`, not in OpenAPI schema) returns service metadata:
@@ -537,7 +604,7 @@ deactivation takes effect immediately even if an access token has not yet expire
 | `services/organisation.service.ts` | `GET /organisations/me`, `PATCH /organisations/me` |
 | `services/audit.service.ts` | `GET /audit-events?limit=N` |
 | `services/health.service.ts` | `GET /health`, `GET /health/ready` (accepts `200` or `503` for structured rendering) |
-| `services/ingestion.service.ts` | `POST /ingestion/documents`, `GET /ingestion/documents`, `GET /ingestion/documents/{id}`, `GET /ingestion/documents/{id}/download`, `POST /ingestion/documents/{id}/archive`, `DELETE /ingestion/documents/{id}`, `GET /ingestion/jobs`, `GET /ingestion/jobs/{id}`, `GET /ingestion/documents/{id}/jobs`, `GET /ingestion/documents/{id}/events` |
+| `services/ingestion.service.ts` | `POST /ingestion/documents`, `GET /ingestion/documents`, `GET /ingestion/documents/{id}`, `GET /ingestion/documents/{id}/download`, `POST /ingestion/documents/{id}/archive`, `DELETE /ingestion/documents/{id}`, `GET /ingestion/jobs`, `GET /ingestion/jobs/{id}`, `GET /ingestion/documents/{id}/jobs`, `GET /ingestion/documents/{id}/events`, `POST /ingestion/documents/{id}/extract`, `POST /ingestion/documents/{id}/reprocess`, `GET /ingestion/documents/{id}/extraction`, `GET /ingestion/documents/{id}/extraction/history`, `GET /ingestion/documents/{id}/extraction/compare`, `GET /ingestion/documents/{id}/materials`, `GET /ingestion/documents/{id}/properties`, `GET /ingestion/documents/{id}/evidence/{id}`, `GET /ingestion/documents/{id}/stages`, `GET /ingestion/jobs/{id}/stages`, `POST /ingestion/jobs/{id}/retry`, `POST /ingestion/jobs/{id}/cancel`, `GET /ingestion/documents/{id}/quality-findings` |
 
 `VITE_API_BASE_URL` must point at the backend `/api/v1` root (default
 `http://localhost:8000/api/v1`). If backend ports change, update `VITE_API_BASE_URL`,

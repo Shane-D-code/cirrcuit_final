@@ -12,6 +12,11 @@ import type {
   ExtractedMaterial,
   ExtractedProperty,
   EvidenceRecord,
+  JobStageList,
+  QualityFindingList,
+  ExtractionVersionCompare,
+  JobRetryResponse,
+  JobCancelResponse,
 } from '@/types/ingestion';
 import { getApiError } from '@/utils/apiError';
 
@@ -190,6 +195,60 @@ export const ingestionService = {
   async getEvidence(evidenceId: string): Promise<EvidenceRecord> {
     const response = await apiClient.get<EvidenceRecord>(
       `${DOCUMENTS_PATH}/evidence/${evidenceId}`
+    );
+    return response.data;
+  },
+
+  async getDocumentStages(documentId: string): Promise<JobStageList> {
+    const response = await apiClient.get<JobStageList>(
+      `${DOCUMENTS_PATH}/${documentId}/stages`
+    );
+    return response.data;
+  },
+
+  async getJobStages(jobId: string): Promise<JobStageList> {
+    const response = await apiClient.get<JobStageList>(`${JOBS_PATH}/${jobId}/stages`);
+    return response.data;
+  },
+
+  async retryJob(jobId: string): Promise<JobRetryResponse> {
+    const response = await apiClient.post<JobRetryResponse>(
+      `${JOBS_PATH}/${jobId}/retry`
+    );
+    return response.data;
+  },
+
+  async cancelJob(jobId: string): Promise<JobCancelResponse> {
+    const response = await apiClient.post<JobCancelResponse>(
+      `${JOBS_PATH}/${jobId}/cancel`
+    );
+    return response.data;
+  },
+
+  async reprocessDocument(documentId: string): Promise<JobRetryResponse> {
+    const response = await apiClient.post<JobRetryResponse>(
+      `${DOCUMENTS_PATH}/${documentId}/reprocess`
+    );
+    return response.data;
+  },
+
+  async compareExtractionVersions(
+    documentId: string,
+    fromVersion: string,
+    toVersion: string
+  ): Promise<ExtractionVersionCompare> {
+    const response = await apiClient.get<ExtractionVersionCompare>(
+      `${DOCUMENTS_PATH}/${documentId}/extraction/compare`,
+      {
+        params: { from: fromVersion, to: toVersion },
+      }
+    );
+    return response.data;
+  },
+
+  async getQualityFindings(documentId: string): Promise<QualityFindingList> {
+    const response = await apiClient.get<QualityFindingList>(
+      `${DOCUMENTS_PATH}/${documentId}/quality-findings`
     );
     return response.data;
   },

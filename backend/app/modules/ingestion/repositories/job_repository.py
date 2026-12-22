@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -48,6 +49,8 @@ class IngestionJobRepository:
         )
         if job is None or job.status is not IngestionJobStatus.QUEUED:
             return None
+        if job.next_retry_at is not None and job.next_retry_at > datetime.now(UTC):
+            return None  # Not yet time to retry
         return job
 
     def get_for_document_for_organisation(

@@ -90,26 +90,31 @@ class ExtractionPipeline:
         storage,
         force_ocr: bool = False,
     ) -> ExtractionPackage:
+        """Run the full pipeline. Each stage is also available individually for
+        stage-by-stage orchestration."""
+
         package = ExtractionPackage(
             document_id=document_id,
             document_format=document_format,
             ocr_available=self._router.is_ocr_available(),
         )
 
-        # 1. Format extraction.
+        # Stage 1: Format extraction.
         try:
-            extractor = self._router.get_extractor(document_format)
-            document = extractor.extract(document_id, storage_key, storage)
+            document = self.extract_format(
+                document_id, document_format, storage_key, storage
+            )
         except ExtractionError as exc:
             package.errors.append(str(exc))
-            logger.warning("Extraction failed for %s: %s", document_id, exc)
             return package
-
+        if document is None:
+            package.errors.append("format_extraction_failed")
+            return package
         package.full_text = document.full_text
         package.has_scanned_pages = document.has_scanned_pages
         package.warnings.extend(document.metadata.get("warnings", []) or [])
 
-        # 2. Page-level representation.
+        # Stage 2: Page-level representation.
         for page in document.pages:
             package.pages.append(
                 PageExtraction(
@@ -121,74 +126,105 @@ class ExtractionPipeline:
                 )
             )
 
-        # 3. Table reconstruction.
-        for table in document.tables:
-            reconstructed = self._table_reconstructor.reconstruct(table)
-            package.tables.append(
+        # Stage 3: Table reconstruction.
+        package.tables = self.reconstruct_tables(document.tables)
+
+        # Stage 4: OCR fallback for scanned pages.
+        self.apply_ocr_fallback(package, document_id, storage_key, storage, force_ocr)
+
+        # Stage 5: Semantic extraction.
+        self.extract_semantic(package)
+
+        # 6. Evidence validation is already applied inside the semantic extractor
+        #    and unit normalisation inside parse_measurement.
+
+        logger.info(
+            "Extraction pipeline complete for %s: %d pages, %d tables, %d materials, %d measurements",
+            document_id,
+            len(package.pages),
+            len(package.tables),
+            len(package.materials),
+            len(package.measurements),
+        )
+        return package
+
+    def extract_format(
+        self,
+        document_id: UUID,
+        document_format: DocumentFormat,
+        storage_key: str,
+        storage,
+    ):
+        """Stage 1: Extract raw document content using the format-specific extractor."""
+        extractor = self._router.get_extractor(document_format)
+        return extractor.extract(document_id, storage_key, storage)
+
+    def reconstruct_tables(self, tables) -> list[PipelineTable]:
+        """Stage 3: Reconstruct raw extractor tables into a consistent structure."""
+        reconstructed: list[PipelineTable] = []
+        for table in tables:
+            rec = self._table_reconstructor.reconstruct(table)
+            reconstructed.append(
                 PipelineTable(
-                    table_id=reconstructed.table_id,
-                    page_number=reconstructed.page_number,
-                    headers=reconstructed.headers,
-                    rows=reconstructed.rows,
-                    source=reconstructed.source,
+                    table_id=rec.table_id,
+                    page_number=rec.page_number,
+                    headers=rec.headers,
+                    rows=rec.rows,
+                    source=rec.source,
                 )
             )
+        return reconstructed
 
-        # 4. OCR fallback for scanned pages (only if native text is insufficient).
+    def apply_ocr_fallback(
+        self,
+        package: ExtractionPackage,
+        document_id: UUID,
+        storage_key: str,
+        storage,
+        force_ocr: bool = False,
+    ) -> None:
+        """Stage 4: OCR fallback for scanned pages."""
         scanned_pages = [p.page_number for p in package.pages if p.is_scanned]
-        if scanned_pages:
-            if not self._router.is_ocr_available():
-                package.warnings.append(
-                    f"Scanned pages detected ({scanned_pages}) but OCR is unavailable."
+        if not scanned_pages:
+            return
+        if not self._router.is_ocr_available():
+            package.warnings.append(
+                f"Scanned pages detected ({scanned_pages}) but OCR is unavailable."
+            )
+            return
+        if not force_ocr and not package.has_scanned_pages:
+            return
+        try:
+            ocr_document = self._router.get_ocr().extract(
+                document_id, storage_key, storage, pages_to_ocr=scanned_pages
+            )
+            for ocr_page in ocr_document.pages:
+                existing = next(
+                    (p for p in package.pages if p.page_number == ocr_page.page_number),
+                    None,
                 )
-            elif force_ocr or package.has_scanned_pages:
-                try:
-                    ocr_document = self._router.get_ocr().extract(
-                        document_id, storage_key, storage, pages_to_ocr=scanned_pages
-                    )
-                    for ocr_page in ocr_document.pages:
-                        existing = next(
-                            (
-                                p
-                                for p in package.pages
-                                if p.page_number == ocr_page.page_number
-                            ),
-                            None,
-                        )
-                        if existing is not None:
-                            existing.text = ocr_page.text or existing.text
-                            existing.source = "ocr"
-                            existing.ocr_confidence = ocr_page.ocr_confidence
-                except ExtractionDependencyError as exc:
-                    package.warnings.append(str(exc))
-                except ExtractionError as exc:
-                    package.warnings.append(f"OCR fallback failed: {exc}")
+                if existing is not None:
+                    existing.text = ocr_page.text or existing.text
+                    existing.source = "ocr"
+                    existing.ocr_confidence = ocr_page.ocr_confidence
+        except ExtractionDependencyError as exc:
+            package.warnings.append(str(exc))
+        except ExtractionError as exc:
+            package.warnings.append(f"OCR fallback failed: {exc}")
 
-        # 5. Semantic extraction over normalised text.
+    def extract_semantic(self, package: ExtractionPackage) -> None:
+        """Stage 5: Semantic extraction over normalised text."""
         normalised = normalise_text(package.full_text)
         semantic_result = self._semantic_extractor.extract(
             normalised.normalised,
+            [{"page_number": p.page_number, "text": p.text} for p in package.pages],
             [
-                {
-                    "page_number": p.page_number,
-                    "text": p.text,
-                }
-                for p in package.pages
-            ],
-            [
-                {
-                    "table_id": t.table_id,
-                    "page_number": t.page_number,
-                    "rows": t.rows,
-                }
+                {"table_id": t.table_id, "page_number": t.page_number, "rows": t.rows}
                 for t in package.tables
             ],
         )
         package.materials = semantic_result.materials
         package.measurements = semantic_result.measurements
-
-        # 6. Unit normalisation is already applied inside parse_measurement;
-        #    measurements carry canonical_unit and normalised_value.
 
         # 7. Evidence validation: mark measurements lacking provenance.
         for measurement in package.measurements:
@@ -205,16 +241,6 @@ class ExtractionPipeline:
                 measurement.confidence = min(
                     measurement.confidence or 0.0, validation.quality_score
                 )
-
-        logger.info(
-            "Extraction pipeline complete for %s: %d pages, %d tables, %d materials, %d measurements",
-            document_id,
-            len(package.pages),
-            len(package.tables),
-            len(package.materials),
-            len(package.measurements),
-        )
-        return package
 
     def package_to_dict(self, package: ExtractionPackage) -> dict[str, Any]:
         return {

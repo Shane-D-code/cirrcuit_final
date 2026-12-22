@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { X, Download, RefreshCw, Play } from 'lucide-react';
+import { X, Download, Play, RotateCw as RotateIcon, Trash2 as TrashIcon } from 'lucide-react';
 import type {
   ExtractionResult,
   ExtractionStatus,
   IngestionDocument,
+  IngestionJob,
+  JobStage,
   ProcessingEvent,
+  QualityFinding,
 } from '@/types/ingestion';
 import { formatBytes, formatDateTime } from '@/utils/format';
 import { ingestionService } from '@/services/ingestion.service';
@@ -30,6 +33,13 @@ const TERMINAL_EXTRACTION_STATUSES: ExtractionStatus[] = [
   'EXTRACTED',
   'AMBIGUOUS',
   'REJECTED',
+];
+
+const TERMINAL_JOB_STATUSES: IngestionJob['status'][] = [
+  'COMPLETED',
+  'PARTIAL',
+  'FAILED',
+  'CANCELLED',
 ];
 
 function extractionStatusVariant(status: ExtractionStatus | undefined) {
@@ -60,6 +70,32 @@ function extractionStatusLabel(status: ExtractionStatus | undefined) {
   }
 }
 
+function severityVariant(severity: string | undefined) {
+  switch (severity) {
+    case 'ERROR':
+      return 'danger';
+    case 'WARNING':
+      return 'amber';
+    case 'INFO':
+      return 'cyan';
+    default:
+      return 'neutral';
+  }
+}
+
+function severityLabel(severity: string | undefined) {
+  switch (severity) {
+    case 'ERROR':
+      return 'Error';
+    case 'WARNING':
+      return 'Warning';
+    case 'INFO':
+      return 'Info';
+    default:
+      return 'Unknown';
+  }
+}
+
 export function DocumentDetailsPanel({
   document,
   events,
@@ -70,9 +106,19 @@ export function DocumentDetailsPanel({
   const [extractionLoading, setExtractionLoading] = useState(false);
   const [extractionError, setExtractionError] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
+  const [jobStages, setJobStages] = useState<JobStage[]>([]);
+  const [qualityFindings, setQualityFindings] = useState<QualityFinding[]>([]);
+  const [retrying, setRetrying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [reprocessing, setReprocessing] = useState(false);
 
   const isExtractionTerminal = extraction
     ? TERMINAL_EXTRACTION_STATUSES.includes(extraction.status)
+    : false;
+
+  const latestJob = document?.latest_job;
+  const isJobTerminal = latestJob
+    ? TERMINAL_JOB_STATUSES.includes(latestJob.status)
     : false;
 
   const fetchExtraction = useCallback(async () => {
@@ -91,9 +137,41 @@ export function DocumentDetailsPanel({
     }
   }, [document]);
 
+  const fetchStages = useCallback(async () => {
+    if (!document?.latest_job?.id) {
+      return;
+    }
+    try {
+      const stages = await ingestionService.getJobStages(
+        document.latest_job.id
+      );
+      setJobStages(stages.items);
+    } catch (error) {
+      console.error('Failed to fetch job stages', error);
+    }
+  }, [document?.latest_job?.id]);
+
+  const fetchQualityFindings = useCallback(async () => {
+    if (!document) {
+      return;
+    }
+    try {
+      const findings = await ingestionService.getQualityFindings(
+        document.id
+      );
+      setQualityFindings(findings.items);
+    } catch (error) {
+      console.error('Failed to fetch quality findings', error);
+    }
+  }, [document]);
+
   useEffect(() => {
     fetchExtraction();
-  }, [fetchExtraction]);
+    if (document?.latest_job?.id) {
+      fetchStages();
+    }
+    fetchQualityFindings();
+  }, [document, fetchExtraction, fetchStages, fetchQualityFindings]);
 
   const handleRunExtraction = async () => {
     if (!document) {
@@ -111,6 +189,60 @@ export function DocumentDetailsPanel({
     }
   };
 
+  const handleRetryJob = async () => {
+    if (!document?.latest_job?.id) {
+      return;
+    }
+    setRetrying(true);
+    try {
+      await ingestionService.retryJob(document.latest_job.id);
+      await fetchExtraction();
+      if (document.latest_job.id) {
+        await fetchStages();
+      }
+    } catch (error) {
+      setExtractionError(getApiError(error).message);
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const handleCancelJob = async () => {
+    if (!document?.latest_job?.id) {
+      return;
+    }
+    setCancelling(true);
+    try {
+      await ingestionService.cancelJob(document.latest_job.id);
+      await fetchExtraction();
+      if (document.latest_job.id) {
+        await fetchStages();
+      }
+    } catch (error) {
+      setExtractionError(getApiError(error).message);
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const handleReprocessDocument = async () => {
+    if (!document) {
+      return;
+    }
+    setReprocessing(true);
+    try {
+      await ingestionService.reprocessDocument(document.id);
+      await fetchExtraction();
+      if (document.latest_job?.id) {
+        await fetchStages();
+      }
+    } catch (error) {
+      setExtractionError(getApiError(error).message);
+    } finally {
+      setReprocessing(false);
+    }
+  };
+
   const handleDownload = useCallback(() => {
     if (!document) {
       return;
@@ -122,11 +254,9 @@ export function DocumentDetailsPanel({
     return null;
   }
 
-  const isTerminal = [
-    'COMPLETED',
-    'PARTIAL',
-    'FAILED',
-  ].includes(document.processing_status);
+  const isJobCancelled =
+    latestJob?.status === 'CANCELLED' ||
+    latestJob?.status === 'CANCEL_REQUESTED';
 
   return (
     <Card className="mt-8">
@@ -209,9 +339,14 @@ export function DocumentDetailsPanel({
                 </span>
               )}
             </p>
-            {!isTerminal && (
+            {!isJobTerminal && (
               <p className="mt-1 text-[11px] text-circuit-faint">
                 Processing is in progress. Status refreshes automatically.
+              </p>
+            )}
+            {isJobCancelled && (
+              <p className="mt-1 text-[11px] text-circuit-faint text-danger">
+                Job was cancelled.
               </p>
             )}
           </div>
@@ -234,43 +369,83 @@ export function DocumentDetailsPanel({
               <Download className="h-4 w-4" aria-hidden="true" />
               Download original
             </button>
-            <button
-              type="button"
-              onClick={handleRunExtraction}
-              disabled={extracting || isExtractionTerminal}
-              className={`w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm transition-colors ${
-                extracting
-                  ? 'border-circuit-border-strong bg-circuit-raised/50 text-circuit-muted cursor-not-allowed opacity-60'
-                  : isExtractionTerminal
-                    ? 'border-circuit-border-strong bg-circuit-raised/70 text-circuit-muted cursor-not-allowed opacity-60'
-                    : 'border-circuit-emerald/40 bg-circuit-emerald/10 text-emerald-300 hover:bg-circuit-emerald/20'
-              }`}
-            >
-              {extracting ? (
-                <>
-                  <Play className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Extracting…
-                </>
-              ) : isExtractionTerminal ? (
-                <>
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                  Extraction complete
-                </>
-              ) : (
-                <>
-                  <Play className="h-4 w-4" aria-hidden="true" />
-                  Run extraction
-                </>
+            {!isExtractionTerminal && !extracting && (
+              <button
+                type="button"
+                onClick={handleRunExtraction}
+                disabled={extracting || isExtractionTerminal}
+                className={`w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm transition-colors ${
+                  extracting
+                    ? 'border-circuit-border-strong bg-circuit-raised/50 text-circuit-muted cursor-not-allowed opacity-60'
+                    : isExtractionTerminal
+                      ? 'border-circuit-border-strong bg-circuit-raised/70 text-circuit-muted cursor-not-allowed opacity-60'
+                      : 'border-circuit-emerald/40 bg-circuit-emerald/10 text-emerald-300 hover:bg-circuit-emerald/20'
+                }`}
+              >
+                {extracting ? (
+                  <>
+                    <Play className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Extracting…
+                  </>
+                ) : isExtractionTerminal ? (
+                  <>
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                    Extraction complete
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4" aria-hidden="true" />
+                    Run extraction
+                  </>
+                )}
+              </button>
+            )}
+            {latestJob && latestJob.status === 'FAILED' && (
+              <button
+                type="button"
+                onClick={handleRetryJob}
+                disabled={retrying}
+                className="w-full flex items-center justify-center gap-2 border border-circuit-border-strong bg-circuit-raised/70 rounded-lg px-3 py-2.5 text-sm text-circuit-text hover:bg-circuit-overlay transition-colors"
+              >
+                {retrying ? (
+                  <RotateIcon className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RotateIcon className="h-4 w-4" aria-hidden="true" />
+                )}
+                Retry extraction
+              </button>
+            )}
+            {latestJob &&
+              (latestJob.status === 'QUEUED' ||
+                latestJob.status === 'RUNNING' ||
+                latestJob.status === 'RETRY_WAIT') && (
+                <button
+                  type="button"
+                  onClick={handleCancelJob}
+                  disabled={cancelling}
+                  className="w-full flex items-center justify-center gap-2 border border-circuit-danger/40 bg-circuit-danger/10 rounded-lg px-3 py-2.5 text-sm text-danger hover:bg-circuit-danger/20 transition-colors"
+                >
+                  {cancelling ? (
+                    <TrashIcon className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <TrashIcon className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  Cancel job
+                </button>
               )}
-            </button>
             {document.status === 'ACTIVE' && (
               <button
                 type="button"
+                onClick={handleReprocessDocument}
+                disabled={reprocessing}
                 className="w-full flex items-center justify-center gap-2 border border-circuit-border-strong bg-circuit-raised/70 rounded-lg px-3 py-2.5 text-sm text-circuit-text hover:bg-circuit-overlay transition-colors"
-                title="Refresh status"
               >
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                Refresh
+                {reprocessing ? (
+                  <RotateIcon className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RotateIcon className="h-4 w-4" aria-hidden="true" />
+                )}
+                Reprocess document
               </button>
             )}
           </div>
@@ -383,12 +558,83 @@ export function DocumentDetailsPanel({
               </div>
             )}
 
+            {qualityFindings.length > 0 && (
+              <div className="mt-4 border-t border-circuit-border/60 pt-3">
+                <h3 className="text-sm font-semibold text-circuit-text mb-2">
+                  Quality findings
+                </h3>
+                <div className="space-y-2">
+                  {qualityFindings.map((finding) => (
+                    <div
+                      key={finding.id}
+                      className="rounded-lg border border-circuit-border/60 bg-circuit-void/40 p-3"
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <Badge variant={severityVariant(finding.severity)}>
+                          {severityLabel(finding.severity)}
+                        </Badge>
+                        <span className="text-[11px] font-mono text-circuit-faint">
+                          {finding.finding_code}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-circuit-muted mb-1">
+                        {finding.description}
+                      </p>
+                      {finding.blocks_downstream_use && (
+                        <Badge variant="danger" className="mt-1">
+                          Blocks downstream use
+                        </Badge>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="mt-4 border-t border-circuit-border/60 pt-3">
               <h3 className="text-sm font-semibold text-circuit-text mb-2">
                 Processing event timeline
               </h3>
               <ProcessingEventTimeline events={events} />
             </div>
+
+            {jobStages.length > 0 && (
+              <div className="mt-4 border-t border-circuit-border/60 pt-3">
+                <h3 className="text-sm font-semibold text-circuit-text mb-2">
+                  Processing stages
+                </h3>
+                <div className="space-y-2">
+                  {jobStages.map((stage) => (
+                    <div
+                      key={stage.id}
+                      className="flex items-center gap-3 rounded-lg border border-circuit-border/60 bg-circuit-void/40 p-3"
+                    >
+                      <div className="flex items-center gap-2 flex-1">
+                        <span className="text-[11px] font-mono text-circuit-faint">
+                          {stage.stage_name}
+                        </span>
+                        <Badge variant={severityVariant(stage.status)}>
+                          {stage.status}
+                        </Badge>
+                        {stage.attempt_number > 1 && (
+                          <span className="text-[10px] font-mono text-circuit-faint">
+                            Attempt {stage.attempt_number}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2 text-[10px] font-mono text-circuit-faint">
+                        {stage.duration_ms !== null && (
+                          <span>{stage.duration_ms}ms</span>
+                        )}
+                        {stage.error_code && (
+                          <span className="text-danger">{stage.error_code}</span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>
