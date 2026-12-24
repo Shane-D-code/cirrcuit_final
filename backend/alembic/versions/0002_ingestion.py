@@ -1,8 +1,8 @@
-"""Industrial document ingestion registry, jobs and processing events.
+"""Industrial material ontology, extraction evidence, and job processing events.
 
 Revision ID: 0002_ingestion
 Revises: 0001_initial
-Create Date: 2026-12-21
+Create Date: 2026-12-22
 """
 
 from collections.abc import Sequence
@@ -19,8 +19,13 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    op.execute("CREATE TYPE document_format AS ENUM ('PDF', 'DOCX', 'XLSX', 'CSV')")
-    op.execute("CREATE TYPE document_status AS ENUM ('ACTIVE', 'ARCHIVED', 'DELETED')")
+    # Create enum types
+    op.execute(
+        "CREATE TYPE document_format AS ENUM ('PDF', 'DOCX', 'XLSX', 'CSV')"
+    )
+    op.execute(
+        "CREATE TYPE document_status AS ENUM ('ACTIVE', 'ARCHIVED', 'DELETED')"
+    )
     op.execute(
         "CREATE TYPE document_processing_status AS ENUM "
         "('UPLOADED', 'QUEUED', 'PROCESSING', 'COMPLETED', 'PARTIAL', 'FAILED')"
@@ -99,18 +104,8 @@ def upgrade() -> None:
         sa.Column("document_category", sa.String(length=100), nullable=True),
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("source_reference", sa.String(length=255), nullable=True),
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
-        ),
-        sa.Column(
-            "updated_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
-        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint(
             "length(sha256_checksum) = 64",
@@ -207,36 +202,17 @@ def upgrade() -> None:
             server_default=sa.text("'QUEUED'::ingestion_job_status"),
             nullable=False,
         ),
-        sa.Column(
-            "progress_percentage",
-            sa.Integer(),
-            server_default=sa.text("0"),
-            nullable=False,
-        ),
+        sa.Column("progress_percentage", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("current_stage", sa.String(length=64), nullable=True),
-        sa.Column(
-            "attempt_count", sa.Integer(), server_default=sa.text("0"), nullable=False
-        ),
-        sa.Column(
-            "max_attempts", sa.Integer(), server_default=sa.text("3"), nullable=False
-        ),
+        sa.Column("attempt_count", sa.Integer(), server_default=sa.text("0"), nullable=False),
+        sa.Column("max_attempts", sa.Integer(), server_default=sa.text("3"), nullable=False),
         sa.Column("error_code", sa.String(length=80), nullable=True),
         sa.Column("error_message", sa.Text(), nullable=True),
         sa.Column("duration_ms", sa.Integer(), nullable=True),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
-        ),
-        sa.Column(
-            "updated_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
-        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.CheckConstraint(
             "progress_percentage >= 0 AND progress_percentage <= 100",
             name="ck_ingestion_jobs_progress_range",
@@ -246,7 +222,8 @@ def upgrade() -> None:
             name="ck_ingestion_jobs_attempt_count_non_negative",
         ),
         sa.CheckConstraint(
-            "max_attempts >= 1", name="ck_ingestion_jobs_max_attempts_positive"
+            "max_attempts >= 1",
+            name="ck_ingestion_jobs_max_attempts_positive",
         ),
         sa.ForeignKeyConstraint(
             ["organisation_id"],
@@ -275,7 +252,10 @@ def upgrade() -> None:
         unique=False,
     )
     op.create_index(
-        "ix_ingestion_jobs_status", "ingestion_jobs", ["status"], unique=False
+        "ix_ingestion_jobs_status",
+        "ingestion_jobs",
+        ["status"],
+        unique=False,
     )
     op.create_index(
         "ix_ingestion_jobs_org_status",
@@ -310,12 +290,7 @@ def upgrade() -> None:
             server_default=sa.text("'{}'::jsonb"),
             nullable=False,
         ),
-        sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
-            nullable=False,
-        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
         sa.ForeignKeyConstraint(
             ["organisation_id"],
             ["organisations.id"],
