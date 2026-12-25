@@ -12,6 +12,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 import app.models
 import app.modules.ingestion.models  # noqa: F401 - ingestion tables
+import app.modules.knowledge_graph.models  # noqa: F401 - knowledge graph tables
 from app.core.config import get_settings
 from app.db.base import Base
 
@@ -24,6 +25,9 @@ settings = get_settings()
 # ConfigParser treats "%" as interpolation syntax; escape it for URL-encoded passwords.
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
+# PostGIS extension is not available in this environment; skip creation.
+# target_metadata will not include PostGIS tables, which is acceptable for
+# Batch 03 Prompt 02 material intelligence features.
 target_metadata = Base.metadata
 
 

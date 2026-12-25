@@ -158,6 +158,124 @@ Do not expose this build to untrusted networks until the following are addressed
    authenticated/API responses).
 6. **Account lifecycle:** email verification, password reset, admin user invitations, role
    management UI with audit, MFA/SSO for administrators, and session/device management.
+
+## 4. Material Intelligence Security
+
+### 4.1 Organisation isolation
+
+- All material intelligence endpoints enforce organisation scoping. Queries include the
+  caller's `organisation_id` derived from the authenticated user. Cross-organisation access
+  returns `404 organisation_not_found` to avoid existence leakage.
+- Material profiles and observations are scoped to the authenticated user's organisation.
+- Global reference (`GLOBAL_REFERENCE`) profiles are read-only for ordinary tenant users
+  (VIEWER role). Write access (CREATE, UPDATE) requires `ANALYST` or `ADMIN` role.
+- Facility and batch profiles are scoped to the associated facility/reference and are not
+  accessible across organisations.
+
+### 4.2 Role-based access control for material intelligence
+
+| Operation | VIEWER | ANALYST | OPERATOR | ADMIN |
+|---|---|---|---|---|
+| `GET /profiles` | ✓ (own org only) | ✓ (own org only) | ✓ (own org only) | ✓ (all orgs) |
+| `POST /profiles` | ✗ | ✓ | ✓ | ✓ |
+| `GET /profiles/{id}` | ✓ (own org only) | ✓ (own org only) | ✓ (own org only) | ✓ (all orgs) |
+| `PATCH /profiles/{id}` | ✗ | ✓ | ✓ | ✓ |
+| `GET /profiles/{id}/observations` | ✓ (own org only) | ✓ (own org only) | ✓ (own org only) | ✓ (all orgs) |
+| `POST /profiles/{id}/observations` | ✗ | ✓ | ✓ | ✓ |
+| `GET /observations/{id}` | ✓ (own org only) | ✓ (own org only) | ✓ (own org only) | ✓ (all orgs) |
+| `PATCH /observations/{id}/review` | ✗ | ✓ | ✓ | ✓ |
+| `POST /observations/{id}/supersede` | ✗ | ✓ | ✓ | ✓ |
+| `POST /observations/compare` | ✓ (own org only) | ✓ (own org only) | ✓ (own org only) | ✓ (all orgs) |
+| `GET /profiles/{id}/statistics` | ✓ (own org only) | ✓ (own org only) | ✓ (own org only) | ✓ (all orgs) |
+| `GET /profiles/{id}/completeness` | ✓ (own org only) | ✓ (own org only) | ✓ (own org only) | ✓ (all orgs) |
+
+### 4.3 Provenance and evidence protection
+
+- Evidence records and observation provenance are scoped to the organisation.
+- Source documents uploaded by one organisation are not visible to another.
+- `evidence_record_id` links are not exposed across organisational boundaries.
+- Audit events for material intelligence operations are organisation-scoped.
+
+### 4.4 Tenant isolation tests
+
+- Tests verify that a user cannot access another organisation's material profiles.
+- Tests verify that a user cannot access another organisation's property observations.
+- Tests verify that cross-organisation comparability requests return `404`.
+- Tests verify that statistics and completeness are scoped to the user's organisation.
+
+## 5. Industrial Knowledge Graph Security (Batch 04)
+
+### 5.1 Organisation isolation
+
+- Every graph query enforces organisation access derived from the authenticated user's
+  `organisation_id`. Client-supplied tenant IDs are never trusted.
+- Cross-organisation graph lookups return `404` (not `403`) to avoid disclosing existence of
+  another organisation's facilities, processes or relationships.
+- Global reference nodes (`organisation_id IS NULL`) are shared read-only according to their
+  permissions; ordinary users cannot modify them.
+
+### 5.2 Role-based access control for the knowledge graph
+
+| Operation | VIEWER | ANALYST | OPERATOR | ADMIN |
+|---|---|---|---|---|
+| `GET /knowledge-graph/nodes` | ✓ (own org + global) | ✓ (own org + global) | ✓ (own org + global) | ✓ (own org + global) |
+| `POST /knowledge-graph/nodes` | ✗ | ✓ | ✓ | ✓ |
+| `GET /knowledge-graph/relationships` | ✓ (own org) | ✓ (own org) | ✓ (own org) | ✓ (own org) |
+| `POST /knowledge-graph/relationships` | ✗ | ✓ | ✓ | ✓ |
+| `POST /knowledge-graph/relationships/{id}/verify` | ✗ | ✓ | ✗ | ✓ |
+| `POST /knowledge-graph/relationships/{id}/reject` | ✗ | ✓ | ✗ | ✓ |
+| `POST /knowledge-graph/facilities` | ✗ | ✓ | ✓ | ✓ |
+| `POST /knowledge-graph/processes` | ✗ | ✓ | ✓ | ✓ |
+| `POST /knowledge-graph/resource-flows` | ✗ | ✓ | ✓ | ✓ |
+| `POST /knowledge-graph/pathways` | ✗ | ✓ | ✓ | ✓ |
+| `POST /knowledge-graph/pathways/{id}/review` | ✗ | ✓ | ✗ | ✓ |
+
+### 5.3 Relationship governance
+
+- Only `ADMIN`/`ANALYST` may verify or reject relationships.
+- Evidence-required relationship types (`GENERATES_BYPRODUCT`, `GENERATES_WASTE`,
+  `POTENTIALLY_USED_IN`, `MEETS_CHECKED_REQUIREMENTS_FOR`, `ACTUAL_RESOURCE_TRANSFER`,
+  `VERIFIED_BY`) require explicit supporting evidence or an approved human-review provenance.
+- Relationship verification/rejection appends an append-only `GraphReviewEvent`.
+
+### 5.4 Traversal security
+
+- Bounded traversal (default depth 2, hard ceiling 10) with cycle prevention.
+- Every traversal hop is organisation-checked; cyclic traversal cannot bypass access controls.
+- Cross-tenant traversal is rejected (`404`).
+- No raw SQL or unrestricted traversal is exposed to clients.
+
+### 5.5 Audit
+
+- Node creation/update/retirement, relationship creation/update/verify/reject/retire, evidence
+  linking, resource-flow creation, and pathway creation/review are recorded as append-only
+  `GraphReviewEvent` rows with `organisation_id`, `actor_user_id`, `action`, `entity_type`,
+  `entity_id` and structured metadata.
+- Historical relationships and process versions are preserved; nothing is silently overwritten.
+
+## 6. Final engineering report section placeholder
+
+
+[Material intelligence security findings will be documented in the final report]
+
+## Outstanding production-hardening requirements
+
+Do not expose this build to untrusted networks until the following are addressed:
+
+1. **TLS and secure cookies:** deploy behind HTTPS, set `APP_ENV=production`,
+   `REFRESH_COOKIE_SECURE=true`, `DEBUG=false`, HSTS, and consider a `__Host-` cookie name/prefix.
+2. **Secret management:** move `JWT_SECRET_KEY` and DB credentials out of `.env` into a managed
+   secret store; support key rotation and a `kid` header for JWT rollover.
+3. **Rate limiting and abuse controls:** limit login/register/refresh per IP and account, add
+   lockout/backoff and monitoring/alerting. Consider breached-password screening.
+4. **CSRF hardening:** add an anti-CSRF token (double-submit or synchronised) or enforce strict
+   `Origin`/`Referer` checks on cookie-authenticated endpoints; review `SameSite` and cookie prefix.
+5. **Content Security Policy:** serve the SPA with a restrictive CSP (`default-src 'self'`,
+   `frame-ancestors 'none'`, `object-src 'none'`, etc.) and self-host or allowlist Swagger UI assets.
+   Add `X-Permitted-Cross-Domain-Policies` and review caching headers (`Cache-Control: no-store` on
+   authenticated/API responses).
+6. **Account lifecycle:** email verification, password reset, admin user invitations, role
+   management UI with audit, MFA/SSO for administrators, and session/device management.
 7. **Database least privilege:** separate migration owner from runtime role; revoke DDL and trigger
    modification from runtime; add Row-Level Security as defence in depth; encrypt backups; restrict
    network access.

@@ -9,7 +9,7 @@ from typing import Any
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+from argon2.exceptions import InvalidHash, VerificationError, VerifyMismatchError
 
 from app.core.config import get_settings
 from app.models.user import User, UserRole
@@ -48,14 +48,14 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
     try:
         return _password_hasher.verify(password_hash, password)
-    except (VerifyMismatchError, VerificationError, InvalidHashError):
+    except (VerifyMismatchError, VerificationError, InvalidHash):
         return False
 
 
 def password_needs_rehash(password_hash: str) -> bool:
     try:
         return _password_hasher.check_needs_rehash(password_hash)
-    except InvalidHashError:
+    except InvalidHash:
         return True
 
 

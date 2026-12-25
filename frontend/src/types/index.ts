@@ -24,3 +24,21 @@ export type {
 } from '@/types/ingestion';
 export type { Organisation, OrganisationUpdatePayload } from '@/types/organisation';
 export type { User, UserRole, UserUpdatePayload } from '@/types/user';
+export type {
+  IndustrialApplication,
+  IndustrialApplicationCreateInput,
+  IndustrialApplicationUpdateInput,
+  ApplicationRequirement,
+  ApplicationRequirementCreateInput,
+  ApplicationRequirementUpdateInput,
+  ApplicationRequirementAssessment,
+  MaterialApplicationSuitability,
+  SuitabilityAssessmentRequest,
+  SuitabilityAssessmentResponse,
+  SuitabilityAssessmentUpdateInput,
+  SuitabilityOutcome,
+  ComparabilityGrade,
+  ApplicationScope,
+  RequirementType,
+  AssessmentStatus,
+} from '@/types/application-suitability';

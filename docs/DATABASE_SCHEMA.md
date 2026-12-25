@@ -1,14 +1,171 @@
 # CIRCUIT Database Schema
 
 **Database:** PostgreSQL 18 with PostGIS 3.7
-**Migration head:** `0001_initial` (`backend/alembic/versions/0001_initial_schema.py`)
+**Migration head:** `0008_batch04_knowledge_graph` (`backend/alembic/versions/0008_batch04_knowledge_graph.py`)
 **Driver:** Psycopg 3 via SQLAlchemy 2 (`postgresql+psycopg://`)
 
-Batch 01 creates identity, tenancy, refresh-token and audit tables only. Facility, industrial
-resource, evidence, match, pathway, passport and simulation tables are deliberately deferred to
-their domain batches.
+Batch 01 creates identity, tenancy, refresh-token and audit tables only. Batch 02 added ingestion
+infrastructure. Batch 03 extends the schema with scientific material profiles, property observations,
+measurement conditions, versioned observation trails and material–application compatibility. Batch 04
+adds the industrial knowledge graph: node registry, typed relationships with provenance, facilities,
+industrial processes with versioning, resource flows, symbiosis pathways and graph review events.
 
-## 1. Local databases and roles
+PostGIS geometry columns are not used in Batch 04 (PostGIS is unavailable in the build environment);
+facility coordinates are stored as numeric latitude/longitude and can be promoted to PostGIS later.
+
+## 2. Entity-relationship model
+
+```mermaid
+erDiagram
+    ORGANISATIONS ||--o{ USERS : "employs (RESTRICT)"
+    ORGANISATIONS ||--o{ AUDIT_EVENTS : "owns audit trail (RESTRICT)"
+    USERS ||--o{ REFRESH_TOKENS : "has sessions (CASCADE)"
+    USERS |o--o{ AUDIT_EVENTS : "acts in (SET NULL)"
+    MATERIAL_CONCEPTS ||--o{ MATERIAL_PROFILES : "linked to (RESTRICT)"
+    MATERIAL_CONCEPTS ||--o{ MATERIAL_PROPERTY_OBSERVATIONS : "linked to (RESTRICT)"
+    MATERIAL_PROFILES ||--o{ MATERIAL_PROPERTY_OBSERVATIONS : "has observations (CASCADE)"
+    MATERIAL_PROPERTY_DEFINITIONS ||--o{ MATERIAL_PROPERTY_OBSERVATIONS : "defines (RESTRICT)"
+    ORGANISATIONS ||--o{ MATERIAL_PROPERTY_OBSERVATIONS : "provides (RESTRICT)"
+    MATERIAL_PROFILES ||--o{ MEASUREMENT_CONDITIONS : "linked via observation (SET NULL)"
+    MEASUREMENT_CONDITIONS ||--o{ MATERIAL_PROPERTY_OBSERVATIONS : "describes (CASCADE)"
+    EVIDENCE_RECORDS ||--o{ MATERIAL_PROPERTY_OBSERVATIONS : "evidence for (SET NULL)"
+    EXTRACTION_VERSIONS ||--o{ MATERIAL_PROPERTY_OBSERVATIONS : "extracted from (SET NULL)"
+    OBSERVATION_VERSIONS ||--o{ MATERIAL_PROPERTY_OBSERVATIONS : "audit trail for (CASCADE)"
+    OBSERVATION_VERSIONS ||--o{ EXTRACTION_VERSIONS : "versions of (CASCADE)"
+```
+
+## 3. New tables added in Batch 03 Prompt 02
+
+### `material_profiles`
+
+Links profiles to canonical material concepts. Supports profile types:
+- `GLOBAL_REFERENCE` (organisation_id NULL)
+- `ORGANISATION` (organisation_id set)
+- `FACILITY` (facility_reference set)
+- `BATCH` (batch identity retained)
+- `HISTORICAL` (preserved immutably)
+
+Columns: id, material_concept_id, organisation_id, profile_type, profile_name,
+description, geographic_scope, industrial_sector, facility_reference,
+source_classification, profile_status, created_at, updated_at
+
+### `material_property_observations`
+
+First-class scientific observations. Key fields:
+- raw_value (preserved exactly, never overwritten)
+- numeric_value / text_value / boolean_value (where applicable)
+- raw_unit / canonical_unit / normalised_value
+- measurement_basis, measurement_method, test_standard
+- sample_identifier, sample_date, measurement_date, observed_at
+- source_type, evidence_record_id, extraction_version_id
+- organisation_id, facility_reference, observation_status, confidence_score
+- is_superseded, superseded_by_version_id
+- measurement_condition_id (link to MeasurementCondition)
+
+### `measurement_conditions`
+
+Captures environmental and experimental conditions:
+- temperature_celsius, pressure_pa, moisture_basis, dry_wet_basis
+- sample_preparation, particle_size_fraction, test_method, testing_standard
+- instrument_or_laboratory, measurement_duration_minutes, environmental_conditions
+
+### `observation_versions`
+
+Audit trail for observation corrections. When a measurement is corrected,
+a new version record is created rather than overwriting. Each version
+captures the full state of the observation at that point.
+
+### `material_property_definitions`
+
+Property registry with:
+- property_code, preferred_name, description
+- property_category, data_type, measurement_dimension
+- canonical_unit, is_quantitative, is_condition_dependent
+- applicable_material_types, valid_measurement_units
+- min_value, max_value, ontology_version
+
+## 4. Existing tables (Batch 01 and Batch 02)
+
+[Existing table list unchanged - see previous schema version]
+
+## 5. New tables added in Batch 04 (knowledge graph)
+
+### `graph_nodes`
+
+Lightweight registry entry pointing at a domain entity. Never duplicates domain attributes.
+
+Columns: id, entity_type, entity_id, organisation_id (NULL = global reference),
+display_name, canonical_identifier, node_status (ACTIVE/INACTIVE/PROPOSED/UNDER_REVIEW/RETIRED),
+source_type, description, created_at, updated_at.
+Unique constraint on (entity_type, entity_id). Indexes on (entity_type, entity_id),
+(organisation_id, node_status), (entity_type, node_status).
+
+### `graph_relationships`
+
+Typed, directed relationship between two graph nodes.
+
+Columns: id, source_node_id, target_node_id, relationship_type,
+relationship_description, relationship_status (PROPOSED/UNDER_REVIEW/VERIFIED/REJECTED/EXPIRED/RETIRED),
+organisation_id, source_reference, evidence_reference, verification_status,
+confidence_metadata (JSONB), valid_from, valid_until, created_at, updated_at.
+Foreign keys to graph_nodes (source/target, CASCADE) and organisations.
+
+### `graph_relationship_evidence`
+
+Provenance record linking a relationship to an evidence record.
+
+Columns: id, graph_relationship_id, evidence_record_id, organisation_id, contributed_by_user_id,
+provenance_type, source_document, source_observation, source_facility_record, source_process_record,
+extracted_text, page_or_table_location, verification_state, created_at, updated_at.
+
+### `facilities`
+
+Industrial site operated by an organisation, with explicit data quality.
+
+Columns: id, organisation_id, name, facility_type, industrial_sector, address, country, state, city,
+latitude, longitude, status, description, verification_status (UNVERIFIED/PENDING/VERIFIED/REJECTED),
+data_source (USER_ENTERED/DOCUMENT_EXTRACTED/INDEPENDENTLY_VERIFIED/INFERRED), created_at, updated_at.
+
+### `industrial_processes` and `industrial_process_versions`
+
+Manufacturing / treatment / recovery process operated at a facility, with version history.
+
+Processes: id, process_code, process_name, process_category, description, industrial_sector,
+facility_id, organisation_id, status, process_version, evidence_reference, created_at, updated_at.
+
+Versions: id, industrial_process_id, version_number, frozen copy of process fields, superseded_at,
+superseded_by_user_id, created_at, updated_at.
+
+### `resource_flows`
+
+Material flow between source and destination entities.
+
+Columns: id, source/destination facility/process/application ids, source_material_id,
+material_profile_id, batch_reference, flow_type (MATERIAL_INPUT/PRODUCT_OUTPUT/WASTE_OUTPUT/
+BYPRODUCT_OUTPUT/RECOVERED_RESOURCE/POTENTIAL_RESOURCE_FLOW/ACTUAL_RESOURCE_TRANSFER),
+quantity, quantity_unit, reporting_period, flow_status, evidence_reference, verification_status,
+organisation_id, created_at, updated_at.
+Potential vs actual flows strictly distinguished; quantity+unit required together.
+
+### `industrial_symbiosis_pathways` and `pathway_stages`
+
+Ordered sequence of industrial relationships from generation to a potential receiving application.
+
+Pathways: id, pathway_name, description, starting_node_id, ending_node_id,
+pathway_status (PROPOSED/UNDER_REVIEW/PARTIALLY_VERIFIED/VERIFIED/REJECTED/RETIRED),
+pathway_version, organisation_id, evidence_references, reviewed_by_user_id, reviewed_at,
+review_notes, created_at, updated_at.
+
+Stages: id, pathway_id, stage_order, stage_type, node_id, relationship_id, description,
+evidence_reference, status, created_at, updated_at.
+
+### `graph_review_events`
+
+Append-only audit of relationship and pathway review actions.
+
+Columns: id, organisation_id, actor_user_id, action (CREATED/UPDATED/VERIFIED/REJECTED/RETIRED),
+entity_type, entity_id, metadata (JSONB), created_at.
+
 
 | Item | Value |
 |---|---|

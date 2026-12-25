@@ -1,8 +1,28 @@
 # CIRCUIT Architecture
 
-**Status:** Batch 01 foundation (v0.1.0)
-**Scope:** identity, organisation tenancy, audit foundations, health checks, API contracts and the
-React application shell. Scientific domain modules are intentionally not implemented yet.
+**Status:** Batch 04 (v0.3.0)
+**Scope:** Industrial knowledge graph and circular resource relationship intelligence.
+Batch 01 foundation (identity, organisation tenancy, audit foundations, health checks, API contracts
+and the React application shell) and Batch 03 (material ontology, scientific material profiles,
+material–application compatibility) are extended but not replaced. Batch 04 adds:
+- Graph node registry and typed relationship model with evidence and provenance.
+- Facility and industrial process models with process versioning.
+- Industrial resource flow model (potential vs actual flows distinguished).
+- Industrial symbiosis pathway model.
+- Bounded, organisation-scoped graph traversal.
+- Graph traversal, relationship governance and tenant isolation.
+- Graph Explorer frontend (React + dependency-free SVG graph canvas).
+- Material profiles linked to canonical MaterialConcept.
+- Scientific property observations with raw/normalised value preservation.
+- Structured measurement conditions (temperature, pressure, basis, etc.).
+- Evidence provenance linked to observations.
+- Property validation with type/unit/dimension checks.
+- Evidence reliability classifications (separate from scientific uncertainty).
+- Variability statistics with disclosure of sample counts and exclusions.
+- Profile completeness assessment.
+- Property comparability engine with deterministic outcomes.
+- Historical observations with versioned audit trail.
+- Multi-application evaluation workflow.
 
 ## 1. Architectural goals
 
@@ -376,7 +396,39 @@ Existing interfaces (`CurrentUser`, `AdminUser`, service factories, error envelo
 frontend query client, route guard, layout) are stable extension points and should remain
 backward-compatible within `/api/v1`.
 
-## 8. Known architectural limitations
+## 8. Industrial knowledge graph (Batch 04)
+
+Batch 04 adds a domain-level knowledge graph on the existing PostgreSQL + SQLAlchemy foundation (no
+Neo4j, no marketplace, no automatic buyer-seller matching). It follows the same layered pattern:
+endpoints handle HTTP, services own transactions/authorisation/tenant-scoping/audit, repositories build
+SQLAlchemy statements, and Pydantic v2 schemas validate input and output.
+
+### 8.1 Models
+
+`GraphNode` (registry entry pointing at a domain entity, never duplicating it), `GraphRelationship`
+(typed, directed relationship with status, verification, confidence metadata, validity period and
+provenance), `GraphRelationshipEvidence`, `Facility`, `IndustrialProcess` (+ version history),
+`ResourceFlow` (potential vs actual flows strictly distinguished), `IndustrialSymbiosisPathway`
+(+ stages) and `GraphReviewEvent` (append-only audit of relationship/pathway review actions).
+
+### 8.2 Tenant isolation and security
+
+Every graph query enforces organisation access derived from the authenticated user. Client-supplied
+tenant IDs are never trusted. Cross-tenant traversal returns `404`. Relationship verification/rejection
+and pathway review are gated to ADMIN/ANALYST. All mutations write append-only audit rows.
+
+### 8.3 Traversal
+
+Bounded, organisation-scoped traversal (default depth 2, hard ceiling 10) with node/relationship/status
+filters, cycle prevention and no cross-tenant or unbounded recursive queries.
+
+### 8.4 Frontend
+
+`KnowledgeGraphExplorer` at `/knowledge-graph` with left search/filters, a centre dependency-free SVG
+graph canvas (zoom, pan, fit-to-screen, status-styled nodes/edges), right node/relationship detail
+panel, and a mobile bottom-sheet + list fallback, following the botanical green/cream design language.
+
+## 9. Known architectural limitations
 
 - Single-tenant membership per user; multi-organisation access and invitations need a membership
   model.

@@ -52,6 +52,11 @@ class ConflictError(AppError):
         super().__init__(status_code=409, code=code, message=message, details=details)
 
 
+class ValidationError(AppError):
+    def __init__(self, code: str, message: str, details: Any | None = None) -> None:
+        super().__init__(status_code=422, code=code, message=message, details=details)
+
+
 def error_payload(
     code: str,
     message: str,

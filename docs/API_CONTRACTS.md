@@ -560,7 +560,466 @@ Retries a failed or partial ingestion job. Requires `ADMIN`/`ANALYST`/`OPERATOR`
 
 Cancels a running or queued ingestion job. Requires `ADMIN`/`ANALYST`/`OPERATOR`.
 
-## 8. Root utility endpoint
+## 7. Material Intelligence Endpoints
+
+### Conventions
+
+- All material intelligence endpoints are under `/api/v1/material-intelligence`.
+- Protected endpoints require `Authorization: Bearer <access_token>`.
+- Reads are scoped to the caller's organisation; write endpoints require `ADMIN`, `ANALYST` or `OPERATOR`.
+- Global reference profiles are read-only for ordinary tenant users.
+- Organisation isolation is enforced on all queries.
+
+### `POST /material-intelligence/profiles`
+
+Creates a new material profile.
+
+**201 Created** body:
+
+```json
+{
+  "id": "33333333-3333-4333-8333-333333333333",
+  "material_concept_id": "22222222-2222-4222-8222-222222222222",
+  "organisation_id": "11111111-1111-1111-8111-111111111111",
+  "profile_type": "ORGANISATION",
+  "profile_name": "Fly Ash - Portland Cement",
+  "description": "Fly ash profiled for pozzolanic application",
+  "geographic_scope": "North America",
+  "industrial_sector": "Construction",
+  "facility_reference": "Portland Plant #3",
+  "source_classification": "PRIMARY_LAB_REPORT",
+  "profile_status": "ACTIVE",
+  "created_at": "2024-01-15T10:30:00Z",
+  "updated_at": "2024-01-15T10:30:00Z"
+}
+```
+
+**400** when `profile_name` is blank or `profile_type` is invalid.
+
+**401** when not authenticated.
+
+**403** when the user lacks role to create profiles.
+
+**404** when `material_concept_id` does not exist.
+
+### `GET /material-intelligence/profiles`
+
+Lists material profiles with optional filtering.
+
+Query parameters:
+- `profile_type`: Filter by profile type (`GLOBAL_REFERENCE`, `ORGANISATION`, `FACILITY`, `BATCH`, `HISTORICAL`).
+- `organisation_id`: Filter by organisation ID.
+- `material_concept_id`: Filter by material concept ID.
+
+**200 OK** body:
+
+```json
+{
+  "items": [
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "material_concept_id": "22222222-2222-4222-8222-222222222222",
+      "profile_type": "ORGANISATION",
+      "profile_name": "Fly Ash - Portland Cement",
+      "profile_status": "ACTIVE",
+      "organisation_id": "11111111-1111-1111-8111-111111111111",
+      "observation_count": 12
+    }
+  ],
+  "total": 1,
+  "page": 1,
+  "page_size": 50,
+  "total_pages": 1
+}
+```
+
+**401** when not authenticated.
+
+**403** when the user lacks view permission.
+
+### `GET /material-intelligence/profiles/{profile_id}`
+
+Retrieves a specific material profile.
+
+**200 OK** body: Full profile details including observations count, profile type, scope, and metadata.
+
+**404** when the profile does not exist in the caller's organisation.
+
+**403** when the user lacks view permission for the profile's organisation.
+
+### `PATCH /material-intelligence/profiles/{profile_id}`
+
+Updates a material profile's metadata.
+
+**200 OK** body: Updated profile.
+
+**400** when invalid fields are provided (e.g., blank profile_name).
+
+**404** when the profile does not exist.
+
+**403** when the user lacks edit permission.
+
+### `POST /material-intelligence/profiles/{profile_id}/observations`
+
+Creates a new property observation for a profile.
+
+**201 Created** body: The created observation with ID and metadata.
+
+**400** when required fields are missing or invalid.
+
+**404** when the profile does not exist.
+
+**403** when the user lacks write permission for the profile's organisation.
+
+### `GET /material-intelligence/profiles/{profile_id}/observations`
+
+Lists observations for a profile, optionally filtered by status.
+
+Query parameters:
+- `status`: Filter by observation status (`VERIFIED`, `UNVERIFIED`, `PENDING_REVIEW`, `REJECTED`, `SUPERSEDED`).
+
+**200 OK** body: Paginated list of observation summaries.
+
+**404** when the profile does not exist.
+
+**403** when the user lacks view permission.
+
+### `GET /material-intelligence/observations/{observation_id}`
+
+Retrieves a specific property observation with full details.
+
+**200 OK** body: Full observation including raw value, normalised value, units, measurement conditions, provenance, and status.
+
+**404** when the observation does not exist.
+
+**403** when the user lacks view permission.
+
+### `PATCH /material-intelligence/observations/{observation_id}/review`
+
+Reviews and confirms or rejects an observation.
+
+**200 OK** body: Updated observation with changed status.
+
+- `confirmed=true`: status changes to `VERIFIED`.
+- `confirmed=false`: status changes to `REJECTED`.
+
+**404** when the observation does not exist.
+
+**403** when the user lacks review permission.
+
+### `POST /material-intelligence/observations/{observation_id}/validate`
+
+Validates an observation against its registered property definition and returns
+the validation outcome (`VALID`, `VALID_WITH_WARNINGS`, `INCOMPLETE`, `INVALID`,
+`REQUIRES_REVIEW`), messages, dimension compatibility, and the separate source
+reliability classification. Validation flags anomalies; it does not invent
+universal scientific thresholds.
+
+**200 OK** body: `observation_id`, `validation_outcome`,
+`validation_messages`, `validation_warnings`, `data_type`,
+`dimension_compatibility`, and `source_reliability_classification`.
+
+### `POST /material-intelligence/observations/{observation_id}/supersede`
+
+Supersedes an observation with a new version.
+
+**200 OK** body: The new replacement observation.
+
+**400** when invalid data provided.
+
+**404** when the observation does not exist.
+
+**403** when the user lacks supersede permission.
+
+### `POST /material-intelligence/observations/compare`
+
+Compares two property observations for comparability.
+
+**Request body:**
+
+```json
+{
+  "obs_a_id": "uuid-of-observation-a",
+  "obs_b_id": "uuid-of-observation-b",
+  "allow_unit_conversion": true,
+  "require_same_basis": true
+}
+```
+
+**200 OK** body:
+
+```json
+{
+  "result": "DIRECTLY_COMPARABLE|COMPARABLE_AFTER_CONVERSION|CONDITIONALLY_COMPARABLE|NOT_COMPARABLE|INSUFFICIENT_INFORMATION",
+  "reason": "Property 'SiO2' with units '%' vs 'g/100g' are comparable after conversion with factor 10.0.",
+  "property_a": "SiO2",
+  "property_b": "SiO2",
+  "unit_a": "%",
+  "unit_b": "g/100g",
+  "dimension_compat": "CONVERTIBLE",
+  "conversion_factor": 10.0,
+  "conditions_match": true,
+  "notes": ["Properties are the same.", "Units are convertible: % to g/100g factor is 10.0.", "Measurement bases match."]
+}
+```
+
+**400** when one or both observation IDs are invalid.
+
+**404** when one or both observations are not found.
+
+**403** when the user lacks view permission for the observations' organisations.
+
+### `GET /material-intelligence/profiles/{profile_id}/statistics`
+
+Gets variability statistics for a profile's numeric property observations.
+
+Query parameters:
+- `status`: Filter by observation status (e.g., `VERIFIED`).
+- `start_date`: Start of time window (ISO 8601).
+- `end_date`: End of time window (ISO 8601).
+- `organisation_id`: Filter by organisation.
+- `facility_reference`: Filter by facility.
+- `property_definition_id`: Filter by a specific property definition.
+
+**200 OK** body:
+
+```json
+{
+  "property": "SiO2",
+  "unit": "%",
+  "measurement_basis": "dry",
+  "observation_count": 24,
+  "excluded_count": 3,
+  "exclusion_reasons": [
+    "2 observations excluded: unverified status",
+    "1 observation excluded: incompatible measurement basis"
+  ],
+  "min": 18.2,
+  "max": 24.5,
+  "mean": 21.3,
+  "median": 21.0,
+  "std_dev": 1.8,
+  "iqr": 2.1,
+  "percentiles": {
+    "10": 19.5,
+    "25": 20.1,
+    "50": 21.0,
+    "75": 22.4,
+    "90": 23.8
+  },
+  "applicable_filters": {
+    "organisation": "ACME Power Ltd.",
+    "measurement_basis": "dry"
+  },
+  "time_window": "2018-01-01 to 2024-12-31",
+  "statistical_method": "sample mean, median, std dev, IQR, and percentiles calculated from VERIFIED observations with dry basis"
+}
+```
+
+**404** when the profile does not exist.
+
+**403** when the user lacks view permission.
+
+### `GET /material-intelligence/profiles/{profile_id}/completeness`
+
+Gets profile completeness assessment.
+
+**200 OK** body:
+
+```json
+{
+  "completeness_score": 78.5,
+  "max_score": 100.0,
+  "profile_type": "ORGANISATION",
+  "total_observations": 24,
+  "verified_observations": 18,
+  "verification_rate": 75.0,
+  "observations_with_measurement_conditions": 15,
+  "observations_with_evidence_linkage": 20,
+  "observations_with_extraction_version": 19,
+  "completeness_factors": {
+    "profile_type": "ORGANISATION",
+    "total_observations": 24,
+    "verified_observations": 18,
+    "observations_with_measurement_conditions": 15,
+    "observations_with_evidence_linkage": 20,
+    "observations_with_extraction_version": 19
+  },
+  "dimensions": {
+    "chemical_composition": true,
+    "physical_properties": false,
+    "functional_properties": true,
+    "operational_characteristics": false,
+    "measurement_methods": true,
+    "provenance": true,
+    "measurement_conditions": false
+  }
+}
+```
+
+**404** when the profile does not exist.
+
+**403** when the user lacks view permission.
+
+### `POST /ingestion/jobs/{job_id}/retry`
+
+Retries a failed or partial ingestion job. Requires `ADMIN`/`ANALYST`/`OPERATOR`.
+
+### `POST /ingestion/jobs/{job_id}/cancel`
+
+Cancels a running or queued ingestion job. Requires `ADMIN`/`ANALYST`/`OPERATOR`.
+
+## 8. Industrial Knowledge Graph Endpoints
+
+All knowledge-graph endpoints are under `/api/v1/knowledge-graph`. Every endpoint requires
+authentication; organisation scope is derived from the authenticated user's `organisation_id` and is
+never accepted from client input. Write operations require `ADMIN`/`ANALYST`/`OPERATOR`; relationship
+verification/rejection and pathway review require `ADMIN`/`ANALYST`.
+
+### `POST /knowledge-graph/nodes`
+Register a graph node for a domain entity. Idempotent by `(entity_type, entity_id)`.
+Body: `{ entity_type, entity_id, display_name, canonical_identifier?, node_status?, source_type?,
+description?, organisation_id? }` (organisation_id omitted for global references).
+**201** `{ node, created }`. **409** if a node already exists for the entity.
+
+### `GET /knowledge-graph/nodes`
+List organisation-scoped (plus global reference) nodes.
+Query: `entity_type`, `node_status`, `source_type`, `search`, `page`, `page_size`.
+**200** list of node items.
+
+### `GET /knowledge-graph/nodes/{node_id}`
+Get a node by id. **200** node. **404** if not found or not visible to the caller's organisation.
+
+### `PATCH /knowledge-graph/nodes/{node_id}`
+Update a node. Body: any subset of writable node fields. **200** updated node. **403** for
+non-write roles; **404** for cross-organisation or global-reference nodes.
+
+### `POST /knowledge-graph/relationships`
+Create a validated typed relationship. Validated against the compatibility registry, organisation
+boundary, duplicate constraints and provenance rules before persistence.
+Body: `{ source_node_id, target_node_id, relationship_type, relationship_description?,
+evidence_record_id?, verification_status?, confidence_metadata?, valid_from?, valid_until? }`.
+**201** relationship. **409** duplicate. **422** invalid combination or missing evidence for
+evidence-required types.
+
+### `GET /knowledge-graph/relationships`
+List organisation-scoped relationships.
+Query: `source_node_id`, `target_node_id`, `relationship_type`, `relationship_status`,
+`verification_status`, `page`, `page_size`.
+
+### `GET /knowledge-graph/relationships/{relationship_id}`
+Get a relationship by id. **200** relationship. **404** if not found or not visible to the caller's
+organisation.
+
+### `PATCH /knowledge-graph/relationships/{relationship_id}`
+Update a relationship. Body: any subset of writable fields. **200** updated relationship.
+**403** for non-write roles; **404** for cross-organisation relationships.
+
+### `POST /knowledge-graph/relationships/{relationship_id}/verify`
+Verify a relationship (ADMIN/ANALYST). Optional body `{ evidence_record_id? }`. **200** verified
+relationship. **409** if already verified.
+
+### `POST /knowledge-graph/relationships/{relationship_id}/reject`
+Reject a relationship (ADMIN/ANALYST). **200** rejected relationship.
+
+### `POST /knowledge-graph/facilities`
+Create an industrial facility (write roles). Body: facility create fields.
+**201** facility. Registers a matching graph node.
+
+### `GET /knowledge-graph/facilities`
+List organisation-scoped facilities.
+Query: `facility_type`, `industrial_sector`, `status`, `verification_status`, `search`, `page`,
+`page_size`.
+
+### `GET /knowledge-graph/facilities/{facility_id}`
+Get a facility by id. **200** facility. **404** cross-organisation.
+
+### `GET /knowledge-graph/facilities/{facility_id}/graph`
+Bounded graph neighbourhood around a facility. Query: `max_depth` (1–10, default 2).
+**200** traversal result.
+
+### `POST /knowledge-graph/processes`
+Create an industrial process at a facility (write roles). Body: process create fields.
+**201** process. Registers a matching graph node and version 1.
+
+### `GET /knowledge-graph/processes`
+List organisation-scoped processes.
+Query: `facility_id`, `process_category`, `industrial_sector`, `status`, `page`, `page_size`.
+
+### `GET /knowledge-graph/processes/{process_id}`
+Get a process by id. **200** process. **404** cross-organisation.
+
+### `PATCH /knowledge-graph/processes/{process_id}`
+Update a process (write roles). **200** updated process.
+
+### `GET /knowledge-graph/processes/{process_id}/inputs-outputs`
+Get process input/output relationships. **200** `{ process_id, inputs[], outputs[] }`.
+
+### `POST /knowledge-graph/resource-flows`
+Create an industrial resource flow (write roles). `POTENTIAL_RESOURCE_FLOW` and
+`ACTUAL_RESOURCE_TRANSFER` strictly distinguished; quantity+unit required together.
+**201** flow. **422** invalid quantity/unit pairing.
+
+### `GET /knowledge-graph/resource-flows`
+List organisation-scoped resource flows.
+Query: `source_facility_id`, `source_process_id`, `destination_facility_id`,
+`destination_process_id`, `destination_application_id`, `material_profile_id`, `flow_type`,
+`flow_status`, `is_potential`, `page`, `page_size`.
+
+### `GET /knowledge-graph/resource-flows/{flow_id}`
+Get a resource flow by id. **200** flow. **404** cross-organisation.
+
+### `PATCH /knowledge-graph/resource-flows/{flow_id}`
+Update a resource flow (write roles). **200** updated flow.
+
+### `POST /knowledge-graph/traverse`
+Bounded organisation-scoped traversal from a node.
+Body: `{ start_node_id, direction?, max_depth?, node_types?, relationship_types?,
+relationship_statuses?, verification_statuses? }`. Default depth 2, hard ceiling 10.
+**200** `{ starting_node, nodes, relationships, max_depth, node_count, relationship_count }`.
+
+### `GET /knowledge-graph/nodes/{node_id}/connections`
+One-hop connections from a node (bounded, organisation-scoped).
+Query: `direction`, `relationship_type`, `relationship_status`, `limit`, `offset`.
+
+### `GET /knowledge-graph/nodes/{node_id}/evidence`
+Evidence relationships supporting a node (`SUPPORTED_BY` edges targeting it).
+
+### `POST /knowledge-graph/pathways`
+Create an industrial symbiosis pathway with ordered stages (write roles).
+**201** pathway. **404** if starting/ending node not found or not visible.
+
+### `GET /knowledge-graph/pathways`
+List organisation-scoped pathways.
+Query: `pathway_status`, `search`, `page`, `page_size`.
+
+### `GET /knowledge-graph/pathways/{pathway_id}`
+Get a pathway with its stages. **200** pathway + stages. **404** cross-organisation.
+
+### `PATCH /knowledge-graph/pathways/{pathway_id}`
+Update a pathway (write roles). **200** updated pathway.
+
+### `POST /knowledge-graph/pathways/{pathway_id}/review`
+Review a pathway (ADMIN/ANALYST). Body: `{ pathway_status, review_notes? }`. **200** reviewed
+pathway.
+
+### `GET /knowledge-graph/reference/node-types`
+**200** list of supported graph node types.
+
+### `GET /knowledge-graph/reference/relationship-types`
+**200** list of supported relationship types.
+
+### `GET /knowledge-graph/reference/flow-types`
+**200** list of supported resource flow types (flagged potential vs actual).
+
+### `GET /knowledge-graph/reference/pathway-statuses`
+**200** list of supported pathway statuses.
+
+### `GET /knowledge-graph/reference/relationship-statuses`
+**200** list of supported relationship statuses.
+
+## 9. Root utility endpoint
+
 
 `GET /` (outside `/api/v1`, not in OpenAPI schema) returns service metadata:
 
@@ -573,7 +1032,7 @@ Cancels a running or queued ingestion job. Requires `ADMIN`/`ANALYST`/`OPERATOR`
 }
 ```
 
-## 9. Token lifecycle summary
+## 10. Token lifecycle summary
 
 ```text
 POST /auth/login
@@ -595,7 +1054,7 @@ Access tokens are stateless and expire after `ACCESS_TOKEN_EXPIRE_MINUTES` (defa
 organisation active status are re-checked from the database on every authenticated request, so
 deactivation takes effect immediately even if an access token has not yet expired.
 
-## 10. Frontend contract mapping
+## 11. Frontend contract mapping
 
 | Frontend module | Endpoint(s) |
 |---|---|
@@ -610,7 +1069,7 @@ deactivation takes effect immediately even if an access token has not yet expire
 `http://localhost:8000/api/v1`). If backend ports change, update `VITE_API_BASE_URL`,
 `FRONTEND_URL` and `CORS_ORIGINS` together.
 
-## 11. Contract evolution rules
+## 12. Contract evolution rules
 
 - Additive fields may be introduced within `/api/v1`; clients must ignore unknown response fields
   (TypeScript types describe the fields they consume).

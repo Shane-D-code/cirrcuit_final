@@ -27,6 +27,11 @@ It delivers the executable, tested and documented foundation those modules will 
 | Application shell | Responsive dark industrial UI, sidebar navigation, header, overview, login, registration, functional settings, labelled module placeholders |
 | Quality gates | 91 backend tests, 26 frontend tests, Ruff, ESLint, strict TypeScript, Alembic drift check, Vite production build |
 | Developer experience | macOS setup script, background dev start/stop scripts, Makefile, documentation set |
+| Batch 03 Prompt 02 | Scientific material profiles, property observations, measurement conditions,
+  comparability engine, statistics, completeness assessment, evidence provenance |
+| Batch 04 | Industrial knowledge graph: graph node registry, typed relationships with provenance,
+  facility and process models, resource flows (potential vs actual), symbiosis pathways,
+  bounded graph traversal, Graph Explorer frontend, organisation-scoped access and audit |
 
 ### Honest scope boundary
 
@@ -235,16 +240,17 @@ and `REFRESH_COOKIE_SECURE=true`.
 
 | Check | Result |
 |-------|--------|
-| Alembic migrations on PostgreSQL 18 + PostGIS 3.7 | Applied; `alembic check` reports no drift (revision 0004_orchestration) |
-| Backend tests (`pytest -q`) | **115 passed, 0 failed, 0 skipped** |
+| Alembic migrations on PostgreSQL 18 + PostGIS 3.7 | Applied; `alembic check` reports no drift (revision 0008_batch04_knowledge_graph) |
+| Backend tests (`pytest -q`) | **228 passed, 0 failed, 0 skipped** |
 | Backend lint (`ruff check .`, `ruff format --check .`) | Passed |
-| Frontend tests (`npm run test`) | **25 passed, 0 failed, 0 skipped** |
+| Frontend tests (`npm run test`) | **31 passed, 0 failed, 0 skipped** |
 | Frontend lint (`npm run lint`, zero warnings) | Passed |
 | TypeScript (`npm run typecheck`) | Passed |
 | Frontend production build (`npm run build`) | Passed (non-blocking Vite >500 kB chunk-size advisory) |
 | Live API smoke test | Register 201, duplicate 409, invalid 422, login 200, `/auth/me` 200, org PATCH 200, refresh 200, logout 204, refresh after logout 401, unauth `/users/me` 401, CORS preflight 200 |
 | Live ingestion smoke test | PDF/DOCX/XLSX/CSV uploads 201 with correct checksums and COMPLETED jobs; byte-identical download; duplicate 409 with existing reference; `.exe` 415; unauth 401; cross-org GET/download 404; archive 200; soft-delete 204 with stored bytes retained; extraction 201 with materials/properties/events; duplicate extraction 409 idempotent; cross-org extract 404 |
 | Browser verification | Login through UI, overview, sidebar navigation, session restore after reload, mobile drawer, Swagger captured |
+| Batch 04 knowledge graph | 47 backend tests passed, 31 frontend tests passed, ESLint/TypeScript clean, Alembic migration 0008 applied and downgrade/upgrade verified |
 
 This foundation is **not claimed to be production-secure**. See
 [docs/SECURITY.md](docs/SECURITY.md) for the outstanding hardening checklist.

@@ -12,7 +12,7 @@ def test_migrations_are_at_head_and_create_expected_schema(
     db_session: Session,
     alembic_head: str,
 ) -> None:
-    assert alembic_head == "0004_orchestration"
+    assert alembic_head == "0008_batch04_knowledge_graph"
 
     tables = set(
         db_session.scalars(
@@ -25,6 +25,26 @@ def test_migrations_are_at_head_and_create_expected_schema(
         "users",
         "refresh_tokens",
         "audit_events",
+        "material_concepts",
+        "material_property_definitions",
+        "material_profiles",
+        "material_property_observations",
+        "measurement_conditions",
+        "observation_versions",
+        "industrial_applications",
+        "application_requirements",
+        "material_application_suitability",
+        "application_requirement_assessments",
+        "graph_nodes",
+        "graph_relationships",
+        "graph_relationship_evidence",
+        "graph_review_events",
+        "facilities",
+        "industrial_processes",
+        "industrial_process_versions",
+        "resource_flows",
+        "industrial_symbiosis_pathways",
+        "pathway_stages",
     }.issubset(tables)
 
 

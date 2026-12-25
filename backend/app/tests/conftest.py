@@ -2,6 +2,7 @@ import itertools
 import os
 import shutil
 import tempfile
+import uuid
 from collections.abc import Callable, Generator
 from pathlib import Path
 from typing import Any
@@ -164,3 +165,231 @@ def alembic_head(db_session: Session) -> str:
     revision = db_session.scalar(text("SELECT version_num FROM alembic_version"))
     assert revision is not None
     return str(revision)
+
+
+@pytest.fixture
+def material_concept_factory(
+    db_session: Session,
+) -> Callable[..., Any]:
+    from app.models.material_concept import MaterialConcept
+
+    counter = itertools.count(1)
+
+    def _create(
+        *,
+        canonical_code: str | None = None,
+        preferred_name: str | None = None,
+        ontology_version: str = "1.0",
+    ) -> MaterialConcept:
+        sequence = next(counter)
+        concept = MaterialConcept(
+            canonical_code=canonical_code or f"MAT-{uuid.uuid4().hex[:10]}-{sequence}",
+            preferred_name=preferred_name or f"Test Material {sequence}",
+            ontology_version=ontology_version,
+            lifecycle_status="ACTIVE",
+        )
+        db_session.add(concept)
+        db_session.flush()
+        db_session.commit()
+        return concept
+
+    return _create
+
+
+@pytest.fixture
+def property_definition_factory(
+    db_session: Session,
+) -> Callable[..., Any]:
+    from app.models.property_definition import PropertyDefinition
+
+    counter = itertools.count(1)
+
+    def _create(
+        *,
+        property_code: str | None = None,
+        preferred_name: str | None = None,
+        property_category: str = "physical",
+        data_type: str = "NUMERIC",
+        canonical_unit: str | None = "percentage",
+        measurement_dimension: str = "ratio",
+        ontology_version: str = "1.0",
+    ) -> PropertyDefinition:
+        sequence = next(counter)
+        definition = PropertyDefinition(
+            property_code=property_code
+            or f"PROP-{uuid.uuid4().hex[:10]}-{sequence}",
+            preferred_name=preferred_name or f"Test Property {sequence}",
+            property_category=property_category,
+            data_type=data_type,
+            canonical_unit=canonical_unit,
+            measurement_dimension=measurement_dimension,
+            ontology_version=ontology_version,
+        )
+        db_session.add(definition)
+        db_session.flush()
+        db_session.commit()
+        return definition
+
+    return _create
+
+
+@pytest.fixture
+def provenance_factory(db_session: Session) -> Callable[..., dict[str, Any]]:
+    """Create a minimal document -> extraction -> evidence provenance chain."""
+
+    def _create(*, organisation_id: str | uuid.UUID, user_id: str | uuid.UUID) -> dict[str, Any]:
+        doc_id = uuid.uuid4()
+        result_id = uuid.uuid4()
+        version_id = uuid.uuid4()
+        evidence_id = uuid.uuid4()
+        sha = uuid.uuid4().hex + uuid.uuid4().hex
+        db_session.execute(
+            text(
+                """
+                INSERT INTO industrial_documents
+                    (id, organisation_id, uploaded_by, original_filename, storage_key,
+                     mime_type, detected_format, file_extension, file_size_bytes, sha256_checksum)
+                VALUES
+                    (:id, :org, :user_id, 'evidence.pdf', :storage_key,
+                     'application/pdf', 'PDF', '.pdf', 1024, :sha)
+                """
+            ),
+            {
+                "id": doc_id,
+                "org": organisation_id,
+                "user_id": user_id,
+                "storage_key": f"test/{doc_id}.pdf",
+                "sha": sha,
+            },
+        )
+        db_session.execute(
+            text(
+                """
+                INSERT INTO extraction_results
+                    (id, organisation_id, document_id, extractor_version, extraction_version)
+                VALUES (:id, :org, :doc, '1.0', '1.0')
+                """
+            ),
+            {"id": result_id, "org": organisation_id, "doc": doc_id},
+        )
+        db_session.execute(
+            text(
+                """
+                INSERT INTO extraction_versions
+                    (id, extraction_result_id, organisation_id, document_id,
+                     pipeline_version, extraction_status)
+                VALUES (:id, :result, :org, :doc, '1.0', 'EXTRACTED')
+                """
+            ),
+            {
+                "id": version_id,
+                "result": result_id,
+                "org": organisation_id,
+                "doc": doc_id,
+            },
+        )
+        db_session.execute(
+            text(
+                """
+                INSERT INTO evidence_records
+                    (id, organisation_id, document_id, extraction_result_id,
+                     evidence_type, page_number, source_text)
+                VALUES (:id, :org, :doc, :result, 'TEXT', 1, 'Source evidence text')
+                """
+            ),
+            {
+                "id": evidence_id,
+                "org": organisation_id,
+                "doc": doc_id,
+                "result": result_id,
+            },
+        )
+        db_session.flush()
+        db_session.commit()
+        return {
+            "document_id": doc_id,
+            "extraction_result_id": result_id,
+            "extraction_version_id": version_id,
+            "evidence_record_id": evidence_id,
+        }
+
+    return _create
+
+
+@pytest.fixture
+def set_user_role(db_session: Session) -> Callable[..., Any]:
+    from app.models.user import User, UserRole
+
+    def _set(user_id: str | uuid.UUID, role: UserRole) -> User:
+        user = db_session.get(User, uuid.UUID(str(user_id)))
+        assert user is not None
+        user.role = role
+        db_session.flush()
+        db_session.commit()
+        return user
+
+    return _set
+
+
+@pytest.fixture
+def organisation_id(db_session: Session) -> uuid.UUID:
+    """Create and return a real organisation id for knowledge-graph tests."""
+    from app.models.organisation import Organisation
+
+    org_id = uuid.uuid4()
+    db_session.add(
+        Organisation(
+            id=org_id,
+            name="Test Organisation",
+            slug=f"test-org-{uuid.uuid4().hex[:8]}",
+        )
+    )
+    db_session.flush()
+    return org_id
+
+
+@pytest.fixture
+def material_workspace(
+    client: TestClient,
+    db_session: Session,
+    register_organisation: Callable[..., dict[str, Any]],
+    login: Callable[..., dict[str, Any]],
+    material_concept_factory: Callable[..., Any],
+    property_definition_factory: Callable[..., Any],
+    set_user_role: Callable[..., Any],
+) -> Callable[..., dict[str, Any]]:
+    """Provision an authenticated organisation with material ontology fixtures."""
+    from app.models.user import UserRole
+
+    counter = itertools.count(1)
+
+    def _create(
+        *,
+        email: str | None = None,
+        role: UserRole | None = None,
+        full_name: str = "Ada Lovelace",
+    ) -> dict[str, Any]:
+        sequence = next(counter)
+        org_resp = register_organisation(
+            email=email or f"material{sequence}@example.com",
+            full_name=full_name,
+        )
+        user = org_resp["user"]
+        if role is not None:
+            set_user_role(user["id"], role)
+        login_resp = login(user["email"])
+        token = login_resp["access_token"]
+        concept = material_concept_factory()
+        definition = property_definition_factory()
+        return {
+            "user": user,
+            "email": user["email"],
+            "user_id": user["id"],
+            "organisation_id": user["organisation_id"],
+            "token": token,
+            "headers": {"Authorization": f"Bearer {token}"},
+            "concept": concept,
+            "definition": definition,
+        }
+
+    return _create

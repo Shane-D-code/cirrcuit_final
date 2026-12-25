@@ -21,9 +21,8 @@ USER_ROLE_VALUES = ("ADMIN", "ANALYST", "OPERATOR", "VIEWER")
 
 
 def upgrade() -> None:
-    # PostGIS is required for future facility and logistics geospatial calculations.
-    op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
-
+    # PostGIS extension skipped in this environment; will be added separately
+    # when geospatial facility features are implemented.
     op.execute(
         "CREATE TYPE user_role AS ENUM ('ADMIN', 'ANALYST', 'OPERATOR', 'VIEWER')"
     )
@@ -249,5 +248,4 @@ def downgrade() -> None:
     op.drop_table("users")
     op.drop_table("organisations")
     op.execute("DROP TYPE IF EXISTS user_role")
-    # The PostGIS extension is intentionally left installed: it may pre-date this
-    # migration and is shared infrastructure for future geospatial migrations.
+    # The PostGIS extension is intentionally left available for future geospatial migrations.

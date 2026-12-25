@@ -52,7 +52,7 @@ export function Sidebar() {
               {section.items.map((item) => {
                 const Icon = item.icon;
                 return (
-                  <li key={item.to}>
+                  <li key={`${section.label}::${item.label}`}>
                     <NavLink
                       to={item.to}
                       end={item.to === '/'}

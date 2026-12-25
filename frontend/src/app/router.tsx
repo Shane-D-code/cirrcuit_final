@@ -4,8 +4,11 @@ import { AppShell } from '@/components/layout/AppShell';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
+import { ApplicationSuitabilityPage } from '@/features/application-suitability/ApplicationSuitabilityPage';
 import { CompatibilityPage } from '@/features/compatibility/CompatibilityPage';
 import { DigitalTwinPage } from '@/features/digital-twin/DigitalTwinPage';
+import { KnowledgeGraphPage } from '@/features/knowledge-graph/KnowledgeGraphPage';
+import { MaterialIntelligencePage } from '@/features/material-intelligence/MaterialIntelligencePage';
 import { OptimisationPage } from '@/features/optimisation/OptimisationPage';
 import { OverviewPage } from '@/features/overview/OverviewPage';
 import { PassportsPage } from '@/features/passports/PassportsPage';
@@ -23,6 +26,9 @@ export function AppRoutes() {
         <Route element={<AppShell />}>
           <Route index element={<OverviewPage />} />
           <Route path="resources" element={<ResourcesPage />} />
+          <Route path="material-intelligence" element={<MaterialIntelligencePage />} />
+          <Route path="knowledge-graph" element={<KnowledgeGraphPage />} />
+          <Route path="application-suitability" element={<ApplicationSuitabilityPage />} />
           <Route path="compatibility" element={<CompatibilityPage />} />
           <Route path="transformation" element={<TransformationPage />} />
           <Route path="optimisation" element={<OptimisationPage />} />
