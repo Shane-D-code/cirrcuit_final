@@ -3,8 +3,8 @@
 **Industrial Knowledge Graph & Circular Resource Relationship Intelligence**
 **Status:** Implemented
 **Migration head:** `0008_batch04_knowledge_graph`
-**Git commit:** [filled at commit time — see section 21]
-**Working tree:** [filled at commit time — see section 21]
+**Git commit:** `8dffdb3fcb837875ba7ba05e9405667340b72209` (main)
+**Working tree:** clean (no uncommitted changes; `git status --short` empty)
 
 ---
 
