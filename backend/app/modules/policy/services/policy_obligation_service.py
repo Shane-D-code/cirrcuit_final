@@ -251,6 +251,24 @@ class PolicyObligationService:
         )
         self._session.commit()
         self._session.refresh(obligation)
+        
+        # Emit real-time event
+        from app.core.realtime import emit_outbox_and_realtime
+        emit_outbox_and_realtime(
+            self._session,
+            organisation_id=current_user.organisation_id,
+            event_type="obligation.created",
+            aggregate_type="obligation",
+            aggregate_id=obligation.id,
+            payload={
+                "obligation_id": obligation.obligation_id,
+                "title": obligation.title,
+                "category": obligation.obligation_category,
+                "severity": obligation.severity_classification,
+                "approval_state": obligation.approval_state,
+            },
+        )
+        
         return obligation
 
     def get_obligation(

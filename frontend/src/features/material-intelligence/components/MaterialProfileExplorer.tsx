@@ -289,7 +289,7 @@ export function MaterialProfileExplorer({
                 </label>
                 <button
                   type="button"
-                  className="text-[11px] font-medium text-circuit-emerald underline-offset-2 hover:underline"
+                  className="text-[11px] font-medium text-circuit-sage-dark underline-offset-2 hover:underline"
                   onClick={() => setShowConceptForm((prev) => !prev)}
                 >
                   {showConceptForm ? 'Cancel new concept' : 'New material concept'}
@@ -298,7 +298,7 @@ export function MaterialProfileExplorer({
               {conceptsQuery.isLoading ? (
                 <p className="text-xs text-circuit-faint">Loading material concepts…</p>
               ) : concepts.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-circuit-border-strong px-3 py-2 text-xs text-circuit-muted">
+                <p className="rounded-lg border border-dashed border-circuit-border px-3 py-2 text-xs text-circuit-muted">
                   No material concepts exist yet. Create one below to attach a profile.
                 </p>
               ) : (
@@ -505,7 +505,7 @@ export function MaterialProfileExplorer({
             {getApiError(profilesQuery.error).message}
           </Alert>
         ) : filteredProfiles.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-circuit-border-strong bg-circuit-void/25 px-4 py-8 text-center">
+          <div className="rounded-lg border border-dashed border-circuit-border bg-circuit-void/25 px-4 py-8 text-center">
             <Database className="mx-auto h-5 w-5 text-circuit-faint" aria-hidden="true" />
             <p className="mt-2 text-sm font-medium text-circuit-text">
               {searchTerm ? 'No profiles match this search' : 'No material profiles yet'}
@@ -526,10 +526,10 @@ export function MaterialProfileExplorer({
                 aria-pressed={selected}
                 onClick={() => onSelectProfile(profile.id)}
                 className={cn(
-                  'w-full rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/40',
+                  'w-full rounded-lg border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-sage/40',
                   selected
-                    ? 'border-circuit-emerald/45 bg-circuit-emerald/[0.08] shadow-[inset_2px_0_0_0_#a3e635]'
-                    : 'border-circuit-border bg-circuit-void/30 hover:border-circuit-border-strong hover:bg-circuit-raised/50',
+                    ? 'border-circuit-sage/45 bg-circuit-sage-light shadow-[inset_2px_0_0_0_#a3e635]'
+                    : 'border-circuit-border bg-circuit-void/30 hover:border-circuit-border hover:bg-circuit-raised/50',
                 )}
               >
                 <span className="flex items-start justify-between gap-2">
@@ -553,7 +553,7 @@ export function MaterialProfileExplorer({
                     </span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block font-mono text-sm text-circuit-lime">
+                    <span className="block font-mono text-sm text-circuit-sage-dark">
                       {profile.observation_count ?? 0}
                     </span>
                     <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-circuit-faint">

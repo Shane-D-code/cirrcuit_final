@@ -1,6 +1,22 @@
 /**
  * CIRCUIT Editorial Industrial Intelligence
  * Design Tokens & Typography System
+ *
+ * Centralised colour system. Every colour used across the application is
+ * defined here as a CSS custom property. Component styles and Tailwind
+ * theme values reference these tokens so the palette stays coherent.
+ *
+ * Palette (per visual identity spec):
+ * - Paper #FFFDF8 — Main page background
+ * - Warm Ivory #F8F5ED — Card surfaces
+ * - Sage #B9D58F — Primary actions and brand identity
+ * - Soft Pink #F2B6C9 — Discovery, highlights and selected features
+ * - Cyan #A9DDE0 — Intelligence and analytics
+ * - Warm Amber #F2D49A — Activity and attention
+ * - Dusty Blue #B8C9E8 — Network and exchange
+ * - Terracotta #E6B49B — Industrial materials
+ * - Ink #252525 — Primary text
+ * - Muted #68675F — Secondary text
  */
 
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=DM+Serif+Display:ital@0;1&family=Manrope:wght@200..800&family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap');
@@ -9,7 +25,7 @@
   /* ============================================================
      TYPOGRAPHY
      ============================================================ */
-  
+
   /* Font Families */
   --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: "DM Serif Display", Georgia, serif;
@@ -44,7 +60,7 @@
   --tracking-widest: 0.18em;
 
   /* ============================================================
-     COLORS - Editorial Industrial Palette
+     COLOURS - Editorial Industrial Palette
      ============================================================ */
 
   /* Surfaces */
@@ -52,43 +68,79 @@
   --paper-warm: #F8F5ED;
   --paper-cream: #FAF8F3;
 
-  /* Pastel Accents */
-  --pink: #F2AFC4;
+  /* Primary brand - Sage */
+  --sage: #B9D58F;
+  --sage-dark: #6A863E;
+  --sage-light: #D9E9B5;
+  --sage-lighter: #F1F6E9;
+
+  /* Soft Pink */
+  --pink: #F2B6C9;
+  --pink-dark: #B96E8C;
   --pink-light: #F9DCE5;
   --pink-lighter: #FDF4F7;
-  
-  --sage: #B8CE91;
-  --sage-light: #DCE8C9;
-  --sage-lighter: #F1F6E9;
-  
+
+  /* Cyan */
   --cyan: #A9DDE0;
+  --cyan-dark: #3E7E8A;
   --cyan-light: #D8EFF0;
   --cyan-lighter: #F0F9FA;
+
+  /* Warm Amber */
+  --amber: #F2D49A;
+  --amber-dark: #8A6228;
+  --amber-light: #F9E9CD;
+  --amber-lighter: #FDF7EC;
+
+  /* Dusty Blue */
+  --dusty-blue: #B8C9E8;
+  --dusty-blue-dark: #5B73AE;
+  --dusty-blue-light: #D7E2F4;
+  --dusty-blue-lighter: #EEF2FA;
+
+  /* Terracotta */
+  --terracotta: #E6B49B;
+  --terracotta-dark: #A97458;
+  --terracotta-light: #F0D8C8;
+  --terracotta-lighter: #FBF2EB;
+
+  /* Chart palette (consistent category colours) */
+  --chart-1: var(--sage);
+  --chart-2: var(--cyan);
+  --chart-3: var(--dusty-blue);
+  --chart-4: var(--pink);
+  --chart-5: var(--amber);
+  --chart-6: var(--terracotta);
 
   /* Typography */
   --ink: #252525;
   --ink-secondary: #4D4D48;
-  --muted: #77766E;
+  --muted: #68675F;
   --muted-light: #9B9A92;
+
+  /* Semantic colours (dark variants pass 4.5:1 contrast on white) */
+  --success: var(--sage-dark);
+  --success-light: var(--sage-light);
+  --success-lighter: var(--sage-lighter);
+  --warning: var(--amber-dark);
+  --warning-light: var(--amber-light);
+  --warning-lighter: var(--amber-lighter);
+  --error: #A94E4E;
+  --error-light: rgba(169, 78, 78, 0.12);
+  --error-lighter: rgba(169, 78, 78, 0.06);
+  --info: var(--cyan-dark);
+  --info-light: var(--cyan-light);
+  --info-lighter: var(--cyan-lighter);
 
   /* Borders & Grids */
   --border: #E0DBD0;
   --border-soft: #EDEBE5;
   --grid: #E8E3D9;
 
-  /* Semantic Colors */
-  --success: #647B51;
-  --success-light: #A4B88D;
-  --warning: #A77A37;
-  --warning-light: #D4B078;
-  --danger: #B65B5B;
-  --danger-light: #D99494;
-  --info: #6B9DA3;
-
   /* ============================================================
      SPACING & SIZING
      ============================================================ */
-  
+
   --space-xs: 0.25rem;    /* 4px */
   --space-sm: 0.5rem;     /* 8px */
   --space-md: 1rem;       /* 16px */
@@ -101,7 +153,7 @@
   /* ============================================================
      BORDER RADIUS
      ============================================================ */
-  
+
   --radius-sm: 0.25rem;   /* 4px */
   --radius-md: 0.5rem;    /* 8px */
   --radius-lg: 0.75rem;   /* 12px */
@@ -111,7 +163,7 @@
   /* ============================================================
      SHADOWS
      ============================================================ */
-  
+
   --shadow-sm: 0 1px 2px 0 rgba(37, 37, 37, 0.05);
   --shadow-md: 0 2px 8px 0 rgba(37, 37, 37, 0.06);
   --shadow-lg: 0 4px 16px 0 rgba(37, 37, 37, 0.08);
@@ -119,7 +171,7 @@
   /* ============================================================
      TRANSITIONS
      ============================================================ */
-  
+
   --duration-fast: 150ms;
   --duration-normal: 200ms;
   --duration-slow: 300ms;
@@ -127,7 +179,7 @@
   /* ============================================================
      Z-INDEX LAYERS
      ============================================================ */
-  
+
   --z-base: 0;
   --z-dropdown: 10;
   --z-sticky: 20;

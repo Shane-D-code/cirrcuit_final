@@ -50,6 +50,14 @@ def test_create_and_list_standards(
     standards = response.json()
     assert any(s["standard_id"] == "TEST-STD-1" for s in standards)
 
+    filtered = client.get(
+        "/api/v1/standards",
+        params={"verification_status": "unverified", "limit": 5},
+        headers=headers,
+    )
+    assert filtered.status_code == 200, filtered.text
+    assert any(s["standard_id"] == "TEST-STD-1" for s in filtered.json())
+
 
 def test_duplicate_standard_id_rejected(
     client: TestClient,

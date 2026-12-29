@@ -9,6 +9,7 @@ export function FulfilmentWorkspace() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Fulfilment"
+        accent="amber"
         title="Shipments & Traceability"
         description="Track industrial material from source facility through dispatch, transport and final buyer receipt."
       />

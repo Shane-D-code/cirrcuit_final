@@ -149,6 +149,23 @@ class PolicyDocumentService:
         )
         self._session.commit()
         self._session.refresh(authority)
+        
+        # Emit real-time event
+        from app.core.realtime import emit_outbox_and_realtime
+        emit_outbox_and_realtime(
+            self._session,
+            organisation_id=current_user.organisation_id,
+            event_type="authority.created",
+            aggregate_type="authority",
+            aggregate_id=authority.id,
+            payload={
+                "name": authority.name,
+                "jurisdiction": authority.jurisdiction,
+                "authority_type": authority.authority_type,
+                "verification_status": authority.verification_status,
+            },
+        )
+        
         return authority
 
     # ---- Regulatory sources ----
@@ -218,6 +235,22 @@ class PolicyDocumentService:
         )
         self._session.commit()
         self._session.refresh(source)
+        
+        # Emit real-time event
+        from app.core.realtime import emit_outbox_and_realtime
+        emit_outbox_and_realtime(
+            self._session,
+            organisation_id=current_user.organisation_id,
+            event_type="source.created",
+            aggregate_type="source",
+            aggregate_id=source.id,
+            payload={
+                "authority_id": str(authority_id),
+                "name": source.name,
+                "url": source.url,
+            },
+        )
+        
         return source
 
     def update_authority(

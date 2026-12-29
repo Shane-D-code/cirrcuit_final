@@ -6,11 +6,53 @@ export interface StepItem {
   description?: string;
   status: 'pending' | 'active' | 'completed';
   icon?: LucideIcon;
+  /** Pastel marker colour keyed to the circuit palette. */
+  color?: 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta';
 }
 
 interface StepperProps {
   steps: StepItem[];
   className?: string;
+}
+
+const MARKER_CLASSES: Record<
+  string,
+  { completed: string; active: string; pending: string }
+> = {
+  sage: {
+    completed: 'bg-circuit-sage text-circuit-surface',
+    active: 'border border-circuit-sage bg-circuit-surface text-circuit-sage-dark',
+    pending: 'border border-circuit-border bg-circuit-surface text-circuit-secondary',
+  },
+  pink: {
+    completed: 'bg-circuit-pink text-circuit-surface',
+    active: 'border border-circuit-pink bg-circuit-surface text-circuit-pink-dark',
+    pending: 'border border-circuit-border bg-circuit-surface text-circuit-secondary',
+  },
+  cyan: {
+    completed: 'bg-circuit-cyan text-circuit-surface',
+    active: 'border border-circuit-cyan bg-circuit-surface text-circuit-cyan-dark',
+    pending: 'border border-circuit-border bg-circuit-surface text-circuit-secondary',
+  },
+  amber: {
+    completed: 'bg-circuit-amber text-circuit-surface',
+    active: 'border border-circuit-amber bg-circuit-surface text-circuit-amber-dark',
+    pending: 'border border-circuit-border bg-circuit-surface text-circuit-secondary',
+  },
+  'dusty-blue': {
+    completed: 'bg-circuit-dusty-blue text-circuit-surface',
+    active: 'border border-circuit-dusty-blue bg-circuit-surface text-circuit-dusty-blue-dark',
+    pending: 'border border-circuit-border bg-circuit-surface text-circuit-secondary',
+  },
+  terracotta: {
+    completed: 'bg-circuit-terracotta text-circuit-surface',
+    active: 'border border-circuit-terracotta bg-circuit-surface text-circuit-terracotta-dark',
+    pending: 'border border-circuit-border bg-circuit-surface text-circuit-secondary',
+  },
+};
+
+function markerFor(color: StepItem['color'] = 'sage') {
+  return MARKER_CLASSES[color] ?? MARKER_CLASSES.sage;
 }
 
 export function Stepper({ steps, className }: StepperProps) {
@@ -26,13 +68,14 @@ export function Stepper({ steps, className }: StepperProps) {
       {steps.map((step, index) => {
         const isCompleted = step.status === 'completed';
         const isActive = step.status === 'active';
+        const marker = markerFor(step.color);
         return (
           <li
             key={step.label}
             className={cn(
               'relative flex flex-col justify-between rounded-lg border p-4 transition-colors duration-150',
               isCompleted
-                ? 'border-circuit-accent/50 bg-circuit-accent/5'
+                ? 'border-circuit-sage/50 bg-circuit-sage/5'
                 : isActive
                 ? 'border-circuit-primary bg-circuit-surface'
                 : 'border-circuit-border bg-circuit-bg/60',
@@ -43,10 +86,10 @@ export function Stepper({ steps, className }: StepperProps) {
                 className={cn(
                   'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-semibold',
                   isCompleted
-                    ? 'bg-circuit-accent text-circuit-surface'
+                    ? marker.completed
                     : isActive
-                    ? 'bg-circuit-primary text-circuit-surface'
-                    : 'border border-circuit-border bg-circuit-surface text-circuit-secondary',
+                    ? marker.active
+                    : marker.pending,
                 )}
               >
                 {isCompleted ? (
@@ -59,7 +102,7 @@ export function Stepper({ steps, className }: StepperProps) {
                 className={cn(
                   'font-mono text-[9px] uppercase tracking-[0.18em]',
                   isCompleted
-                    ? 'text-circuit-accent'
+                    ? 'text-circuit-sage-dark'
                     : isActive
                     ? 'text-circuit-primary'
                     : 'text-circuit-secondary',

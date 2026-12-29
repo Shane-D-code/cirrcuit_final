@@ -14,7 +14,14 @@ _MATERIAL_CANDIDATES = [
     "fly ash",
     "bottom ash",
     "blast furnace slag",
+    "ground granulated blast furnace slag",
+    "ggbs",
+    "processed steel slag",
+    "steel slag aggregates",
     "steel slag",
+    "bof slag",
+    "eaf slag",
+    "ladle slag",
     "red mud",
     "silica fume",
     "foundry sand",
@@ -28,6 +35,8 @@ _MATERIAL_CANDIDATES = [
     "gypsum",
     "lime",
     "cement kiln dust",
+    "portland cement",
+    "slag cement",
 ]
 
 _QUANTITY_KEYWORDS = [
@@ -64,6 +73,7 @@ _CANONICAL_PROPERTIES = {
     "sio2": "silicon_dioxide",
     "al2o3": "aluminium_oxide",
     "fe2o3": "iron_oxide",
+    "feo": "ferrous_oxide",
     "cao": "calcium_oxide",
     "mgo": "magnesium_oxide",
     "na2o": "sodium_oxide",
@@ -74,7 +84,18 @@ _CANONICAL_PROPERTIES = {
     "moisture": "moisture",
     "ph": "ph",
     "density": "density",
+    "bulk density": "bulk_density",
+    "specific gravity": "specific_gravity",
     "particle size": "particle_size",
+    "contact angle": "contact_angle",
+    "water absorption": "water_absorption",
+    "compressive strength": "compressive_strength",
+    "blaine fineness": "blaine_fineness",
+    "free lime": "free_lime",
+    "free mgo": "free_mgo",
+    "basicity": "basicity",
+    "porosity": "porosity",
+    "soundness": "soundness",
 }
 
 

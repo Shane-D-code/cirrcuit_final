@@ -80,10 +80,10 @@ export function MaterialDetailPage() {
   if (!materialId) {
     return (
       <PageContainer className="max-w-2xl">
-        <PageHeader breadcrumb={<Breadcrumbs />} eyebrow="Materials & Resources" title="Material Not Specified" />
+        <PageHeader breadcrumb={<Breadcrumbs />} eyebrow="Materials & Resources" accent="sage" title="Material Not Specified" />
         <Card className="p-8 text-center">
-          <Microscope className="mx-auto h-8 w-8 text-circuit-faint" aria-hidden="true" />
-          <h2 className="mt-3 text-base font-semibold text-coastal-ink">No material selected</h2>
+          <Microscope className="mx-auto h-8 w-8 text-circuit-muted" aria-hidden="true" />
+          <h2 className="mt-3 text-base font-semibold text-circuit-text">No material selected</h2>
         </Card>
       </PageContainer>
     );
@@ -92,7 +92,7 @@ export function MaterialDetailPage() {
   if (isLoading) {
     return (
       <PageContainer>
-        <PageHeader breadcrumb={<Breadcrumbs />} eyebrow="Materials & Resources" title="Loading Material" />
+        <PageHeader breadcrumb={<Breadcrumbs />} eyebrow="Materials & Resources" accent="sage" title="Loading Material" />
         <LoadingState label="Loading material profile…" className="py-16" />
       </PageContainer>
     );
@@ -101,11 +101,11 @@ export function MaterialDetailPage() {
   if (!profile) {
     return (
       <PageContainer>
-        <PageHeader breadcrumb={<Breadcrumbs />} eyebrow="Materials & Resources" title="Material Not Found" />
+        <PageHeader breadcrumb={<Breadcrumbs />} eyebrow="Materials & Resources" accent="sage" title="Material Not Found" />
         <Card className="p-8 text-center">
-          <Microscope className="mx-auto h-8 w-8 text-circuit-faint" aria-hidden="true" />
-          <h2 className="mt-3 text-base font-semibold text-coastal-ink">Material not found</h2>
-          <p className="mt-1 text-sm text-coastal-muted">No material profile matches this ID.</p>
+          <Microscope className="mx-auto h-8 w-8 text-circuit-muted" aria-hidden="true" />
+          <h2 className="mt-3 text-base font-semibold text-circuit-text">Material not found</h2>
+          <p className="mt-1 text-sm text-circuit-muted">No material profile matches this ID.</p>
         </Card>
       </PageContainer>
     );
@@ -116,6 +116,7 @@ export function MaterialDetailPage() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Materials & Resources"
+        accent="sage"
         title={profile.profile_name}
         description={profile.description || 'Canonical material profile with properties, evidence, quality intelligence, and suitability.'}
         meta={profile.material_concept_id}
@@ -129,7 +130,7 @@ export function MaterialDetailPage() {
       />
 
       <div
-        className="flex min-w-0 gap-1.5 overflow-x-auto rounded-xl border border-coastal-line bg-coastal-card/70 p-1.5"
+        className="flex min-w-0 gap-1.5 overflow-x-auto rounded-xl border border-circuit-border bg-circuit-surface/60 p-1.5"
         role="tablist"
         aria-label="Material profile tabs"
       >
@@ -145,10 +146,10 @@ export function MaterialDetailPage() {
               id={`material-detail-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               className={cn(
-                'inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coastal-teal/40',
+                'inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-sage/40',
                 active
-                  ? 'bg-coastal-moss/15 text-circuit-moss shadow-[inset_0_0_0_1px_rgba(63,107,79,0.35)]'
-                  : 'text-coastal-muted hover:bg-white/[0.04] hover:text-coastal-ink',
+                  ? 'bg-circuit-sage-light text-circuit-sage-dark shadow-[inset_0_0_0_1px_rgba(106,134,62,0.35)]'
+                  : 'text-circuit-muted hover:bg-circuit-bg/60 hover:text-circuit-text',
               )}
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -190,52 +191,52 @@ function MaterialOverviewTab({ profile, observations }: { profile: MaterialProfi
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
         <Card className="p-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-coastal-muted">Total Observations</p>
-          <p className="mt-1 font-mono text-2xl text-coastal-ink">{observations.length}</p>
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-circuit-muted">Total Observations</p>
+          <p className="mt-1 font-mono text-2xl text-circuit-text">{observations.length}</p>
         </Card>
         <Card className="p-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-coastal-muted">Verified</p>
-          <p className="mt-1 font-mono text-2xl text-coastal-ink">{verified}</p>
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-circuit-muted">Verified</p>
+          <p className="mt-1 font-mono text-2xl text-circuit-text">{verified}</p>
         </Card>
         <Card className="p-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-coastal-muted">Pending Review</p>
-          <p className="mt-1 font-mono text-2xl text-coastal-ink">{pending}</p>
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-circuit-muted">Pending Review</p>
+          <p className="mt-1 font-mono text-2xl text-circuit-text">{pending}</p>
         </Card>
         <Card className="p-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-coastal-muted">Profile Type</p>
-          <p className="mt-1 font-mono text-2xl text-coastal-ink">{profile.profile_type}</p>
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-circuit-muted">Profile Type</p>
+          <p className="mt-1 font-mono text-2xl text-circuit-text">{profile.profile_type}</p>
         </Card>
       </div>
 
       <Card className="p-5">
         <div className="space-y-1">
           <p className="eyebrow">Profile Summary</p>
-          <span className="teal-rule" aria-hidden="true" />
+          <span className="section-rule-sage" aria-hidden="true" />
         </div>
         <dl className="grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
           <div className="col-span-2">
-            <dt className="text-coastal-muted">Description</dt>
-            <dd className="text-coastal-ink">{profile.description || '—'}</dd>
+            <dt className="text-circuit-muted">Description</dt>
+            <dd className="text-circuit-text">{profile.description || '—'}</dd>
           </div>
           <div>
-            <dt className="text-coastal-muted">Organisation Scope</dt>
-            <dd className="font-mono text-coastal-ink">{profile.organisation_id || 'Global reference'}</dd>
+            <dt className="text-circuit-muted">Organisation Scope</dt>
+            <dd className="font-mono text-circuit-text">{profile.organisation_id || 'Global reference'}</dd>
           </div>
           <div>
-            <dt className="text-coastal-muted">Geographic Scope</dt>
-            <dd className="text-coastal-ink">{profile.geographic_scope || '—'}</dd>
+            <dt className="text-circuit-muted">Geographic Scope</dt>
+            <dd className="text-circuit-text">{profile.geographic_scope || '—'}</dd>
           </div>
           <div>
-            <dt className="text-coastal-muted">Industrial Sector</dt>
-            <dd className="text-coastal-ink">{profile.industrial_sector || '—'}</dd>
+            <dt className="text-circuit-muted">Industrial Sector</dt>
+            <dd className="text-circuit-text">{profile.industrial_sector || '—'}</dd>
           </div>
           <div>
-            <dt className="text-coastal-muted">Facility Reference</dt>
-            <dd className="text-coastal-ink">{profile.facility_reference || '—'}</dd>
+            <dt className="text-circuit-muted">Facility Reference</dt>
+            <dd className="text-circuit-text">{profile.facility_reference || '—'}</dd>
           </div>
           <div>
-            <dt className="text-coastal-muted">Source Classification</dt>
-            <dd className="text-coastal-ink">{profile.source_classification || '—'}</dd>
+            <dt className="text-circuit-muted">Source Classification</dt>
+            <dd className="text-circuit-text">{profile.source_classification || '—'}</dd>
           </div>
         </dl>
       </Card>
@@ -249,7 +250,7 @@ function MaterialPropertiesTab({ observations }: { observations: MaterialObserva
       <div className="flex items-center justify-between gap-2 mb-4">
         <div className="space-y-1">
           <p className="eyebrow">Properties</p>
-          <span className="teal-rule" aria-hidden="true" />
+          <span className="section-rule-sage" aria-hidden="true" />
         </div>
       </div>
       {observations.length === 0 ? (
@@ -258,7 +259,7 @@ function MaterialPropertiesTab({ observations }: { observations: MaterialObserva
         <div className="overflow-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-coastal-line text-xs text-coastal-muted uppercase tracking-wider">
+              <tr className="border-b border-circuit-border text-xs text-circuit-muted uppercase tracking-wider">
                 <th className="pb-3 pr-4 text-left">Property</th>
                 <th className="pb-3 pr-4 text-left">Value</th>
                 <th className="pb-3 pr-4 text-left">Unit</th>
@@ -266,16 +267,16 @@ function MaterialPropertiesTab({ observations }: { observations: MaterialObserva
                 <th className="pb-3 pr-4 text-left">Method</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-coastal-line/60">
+            <tbody className="divide-y divide-circuit-border/60">
               {observations.map((o) => (
-                <tr key={o.id} className="text-coastal-ink">
+                <tr key={o.id} className="text-circuit-text">
                   <td className="py-3 pr-4 font-mono text-xs">{o.property_name}</td>
                   <td className="py-3 pr-4 font-mono text-xs">{o.raw_value}</td>
-                  <td className="py-3 pr-4 font-mono text-xs text-coastal-muted">{o.raw_unit || '—'}</td>
+                  <td className="py-3 pr-4 font-mono text-xs text-circuit-muted">{o.raw_unit || '—'}</td>
                   <td className="py-3 pr-4 font-mono text-xs">
                     <QualityStatusBadge status={mapStatus(o.observation_status)} />
                   </td>
-                  <td className="py-3 pr-4 font-mono text-xs text-coastal-muted">{o.measurement_method || '—'}</td>
+                  <td className="py-3 pr-4 font-mono text-xs text-circuit-muted">{o.measurement_method || '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -294,9 +295,9 @@ function MaterialEvidenceTab({ observations }: { observations: MaterialObservati
       <div className="flex items-center justify-between gap-2 mb-4">
         <div className="space-y-1">
           <p className="eyebrow">Evidence & Provenance</p>
-          <span className="teal-rule" aria-hidden="true" />
+          <span className="section-rule-sage" aria-hidden="true" />
         </div>
-        <p className="font-mono text-[10px] text-coastal-muted">
+        <p className="font-mono text-[10px] text-circuit-muted">
           {withEvidence.length} of {observations.length} observations have provenance links
         </p>
       </div>
@@ -308,10 +309,10 @@ function MaterialEvidenceTab({ observations }: { observations: MaterialObservati
             <Card key={o.id} className="p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-coastal-muted">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-muted">
                     {o.property_name}
                   </p>
-                  <p className="text-sm text-coastal-ink">
+                  <p className="text-sm text-circuit-text">
                     {o.raw_value} {o.raw_unit || ''}
                   </p>
                 </div>
@@ -338,7 +339,7 @@ function MaterialQualityTab({ observations }: { observations: MaterialObservatio
       <div className="flex items-center justify-between gap-2 mb-4">
         <div className="space-y-1">
           <p className="eyebrow">Quality Intelligence</p>
-          <span className="teal-rule" aria-hidden="true" />
+          <span className="section-rule-sage" aria-hidden="true" />
         </div>
         <Button size="sm" variant="outline" onClick={() => {}}>
           Run Quality Analysis
@@ -347,24 +348,24 @@ function MaterialQualityTab({ observations }: { observations: MaterialObservatio
 
       <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
         <Card className="p-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-coastal-muted">Anomalies Detected</p>
-          <p className="mt-1 font-mono text-2xl text-coastal-ink">{anomalies.length}</p>
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-circuit-muted">Anomalies Detected</p>
+          <p className="mt-1 font-mono text-2xl text-circuit-text">{anomalies.length}</p>
         </Card>
         <Card className="p-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-coastal-muted">Anomalies Reviewed</p>
-          <p className="mt-1 font-mono text-2xl text-coastal-ink">
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-circuit-muted">Anomalies Reviewed</p>
+          <p className="mt-1 font-mono text-2xl text-circuit-text">
             {observations.filter((o) => o.validation_outcome === 'VALID').length}
           </p>
         </Card>
         <Card className="p-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-coastal-muted">Quality Score</p>
-          <p className="mt-1 font-mono text-2xl text-coastal-ink">
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-circuit-muted">Quality Score</p>
+          <p className="mt-1 font-mono text-2xl text-circuit-text">
             {observations.length > 0 ? ((observations.filter((o) => o.validation_outcome === 'VALID').length / observations.length) * 100).toFixed(0) : '—'}%
           </p>
         </Card>
         <Card className="p-5">
-          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-coastal-muted">Data Sufficiency</p>
-          <p className="mt-1 font-mono text-2xl text-coastal-ink">
+          <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-circuit-muted">Data Sufficiency</p>
+          <p className="mt-1 font-mono text-2xl text-circuit-text">
             {observations.length >= 30 ? 'Sufficient' : 'Insufficient'}
           </p>
           {observations.length < 30 && (
@@ -379,17 +380,17 @@ function MaterialQualityTab({ observations }: { observations: MaterialObservatio
         <Card className="p-5">
           <div className="space-y-1">
             <p className="eyebrow">Anomalies Requiring Review</p>
-            <span className="teal-rule" aria-hidden="true" />
+            <span className="section-rule-sage" aria-hidden="true" />
           </div>
-          <ul className="divide-y divide-coastal-line">
+          <ul className="divide-y divide-circuit-border">
             {anomalies.map((o) => (
               <li key={o.id} className="py-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-coastal-muted">
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-muted">
                       {o.property_name}
                     </p>
-                    <p className="text-sm text-coastal-ink">{o.validation_outcome}</p>
+                    <p className="text-sm text-circuit-text">{o.validation_outcome}</p>
                   </div>
                   <QualityStatusBadge status="anomalous" />
                 </div>
@@ -409,12 +410,12 @@ function MaterialSuitabilityTab() {
     <div className="space-y-6">
       <div className="space-y-1">
         <p className="eyebrow">Suitability</p>
-        <span className="teal-rule" aria-hidden="true" />
+        <span className="section-rule-sage" aria-hidden="true" />
       </div>
       <Card className="p-8 text-center">
-        <Link2 className="mx-auto h-8 w-8 text-circuit-faint" aria-hidden="true" />
-        <h3 className="mt-3 text-base font-semibold text-coastal-ink">Suitability Assessments</h3>
-        <p className="mt-1 text-sm text-coastal-muted">
+        <Link2 className="mx-auto h-8 w-8 text-circuit-muted" aria-hidden="true" />
+        <h3 className="mt-3 text-base font-semibold text-circuit-text">Suitability Assessments</h3>
+        <p className="mt-1 text-sm text-circuit-muted">
           View suitability assessments for this material against industrial applications.
         </p>
         <Button size="sm" variant="secondary" onClick={() => {}}>
@@ -430,12 +431,12 @@ function MaterialApplicationsTab() {
     <div className="space-y-6">
       <div className="space-y-1">
         <p className="eyebrow">Applications</p>
-        <span className="teal-rule" aria-hidden="true" />
+        <span className="section-rule-sage" aria-hidden="true" />
       </div>
       <Card className="p-8 text-center">
-        <TrendingUp className="mx-auto h-8 w-8 text-circuit-faint" aria-hidden="true" />
-        <h3 className="mt-3 text-base font-semibold text-coastal-ink">Material-to-Application</h3>
-        <p className="mt-1 text-sm text-coastal-muted">
+        <TrendingUp className="mx-auto h-8 w-8 text-circuit-muted" aria-hidden="true" />
+        <h3 className="mt-3 text-base font-semibold text-circuit-text">Material-to-Application</h3>
+        <p className="mt-1 text-sm text-circuit-muted">
           Discover industrial applications where this material may be suitable.
         </p>
         <Button size="sm" variant="secondary" onClick={() => {}}>

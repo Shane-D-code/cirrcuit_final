@@ -1,19 +1,70 @@
-import { useQuery } from '@tanstack/react-query';
-import { Factory, MapPin, Building2 } from 'lucide-react';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Factory, Building2, Plus } from 'lucide-react';
 import { knowledgeGraphService } from '@/features/knowledge-graph/api.service';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Alert } from '@/components/ui/Alert';
 import { EmptyState } from '@/components/common/EmptyState';
 import { DataTable } from '@/components/workspace/DataTable';
 import { LoadingState } from '@/components/common/LoadingState';
 import { Link } from 'react-router-dom';
+import { getApiError } from '@/utils/apiError';
 
 export function FacilitiesPage() {
+  const queryClient = useQueryClient();
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [name, setName] = useState('');
+  const [facilityType, setFacilityType] = useState('STEEL_PLANT');
+  const [industrialSector, setIndustrialSector] = useState('Steel & Metallurgy');
+  const [city, setCity] = useState('');
+  const [stateName, setStateName] = useState('');
+  const [country, setCountry] = useState('India');
+  const [description, setDescription] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
   const facilitiesQuery = useQuery({
     queryKey: ['network', 'facilities'],
     queryFn: async () => knowledgeGraphService.listFacilities(),
     staleTime: 15_000,
   });
+
+  const createMutation = useMutation({
+    mutationFn: knowledgeGraphService.createFacility,
+    onSuccess: () => {
+      setFormError(null);
+      setName('');
+      setCity('');
+      setStateName('');
+      setDescription('');
+      setShowCreateForm(false);
+      queryClient.invalidateQueries({ queryKey: ['network'] });
+      queryClient.invalidateQueries({ queryKey: ['knowledge-graph'] });
+    },
+    onError: (err) => {
+      setFormError(getApiError(err).message);
+    },
+  });
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    if (!name.trim()) {
+      setFormError('Facility name is required.');
+      return;
+    }
+    createMutation.mutate({
+      name: name.trim(),
+      facility_type: facilityType.trim() || undefined,
+      industrial_sector: industrialSector.trim() || undefined,
+      city: city.trim() || undefined,
+      state: stateName.trim() || undefined,
+      country: country.trim() || undefined,
+      description: description.trim() || undefined,
+    });
+  };
 
   const facilities = facilitiesQuery.data ?? [];
 
@@ -24,7 +75,7 @@ export function FacilitiesPage() {
   return (
     <div className="space-y-6">
       <Card className="p-0 overflow-hidden">
-        <div className="border-b border-circuit-border/70 px-5 py-4 flex items-center justify-between">
+        <div className="border-b border-circuit-border/70 px-5 py-4 flex items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-circuit-secondary" aria-hidden="true" />
@@ -33,12 +84,80 @@ export function FacilitiesPage() {
               </h3>
             </div>
             <p className="mt-0.5 text-sm text-circuit-text">
-              {facilities.length} facility{facilities.length !== 1 ? 'ies' : ''}
-              registered in your organisation.
+              {facilities.length} facility{facilities.length !== 1 ? 'ies' : ''} registered in your organisation.
             </p>
           </div>
-          <MapPin className="h-5 w-5 text-circuit-secondary" aria-hidden="true" />
+          <Button size="sm" onClick={() => setShowCreateForm((v) => !v)}>
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            Register facility
+          </Button>
         </div>
+
+        {showCreateForm && (
+          <div className="border-b border-circuit-border/70 p-5 bg-circuit-surface/40">
+            <form onSubmit={handleCreate} className="space-y-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-circuit-text">
+                New industrial facility
+              </h4>
+              {formError && <Alert variant="error" title="Unable to register facility">{formError}</Alert>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Input
+                  id="facility-name"
+                  label="Facility name *"
+                  placeholder="e.g. Hazira Steel Works"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <Input
+                  id="facility-type"
+                  label="Facility type"
+                  placeholder="e.g. STEEL_PLANT"
+                  value={facilityType}
+                  onChange={(e) => setFacilityType(e.target.value)}
+                />
+                <Input
+                  id="facility-sector"
+                  label="Industrial sector"
+                  value={industrialSector}
+                  onChange={(e) => setIndustrialSector(e.target.value)}
+                />
+                <Input
+                  id="facility-city"
+                  label="City"
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                />
+                <Input
+                  id="facility-state"
+                  label="State / region"
+                  value={stateName}
+                  onChange={(e) => setStateName(e.target.value)}
+                />
+                <Input
+                  id="facility-country"
+                  label="Country"
+                  value={country}
+                  onChange={(e) => setCountry(e.target.value)}
+                />
+              </div>
+              <Input
+                id="facility-description"
+                label="Description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+              <div className="flex items-center gap-2">
+                <Button type="submit" size="sm" isLoading={createMutation.isPending}>
+                  Save facility
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setShowCreateForm(false)}>
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          </div>
+        )}
+
         <div className="overflow-auto">
           <DataTable
             columns={[
@@ -87,13 +206,18 @@ export function FacilitiesPage() {
         </div>
       </Card>
 
-      {facilities.length === 0 && (
+      {facilities.length === 0 && !showCreateForm && (
         <Card className="p-6 text-center">
           <EmptyState
             compact
             icon={Factory}
             title="No facilities registered"
             description="Add an industrial facility to begin building your industrial network."
+            action={
+              <Button size="sm" onClick={() => setShowCreateForm(true)}>
+                Register facility
+              </Button>
+            }
           />
         </Card>
       )}

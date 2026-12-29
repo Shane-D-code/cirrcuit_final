@@ -158,7 +158,7 @@ function GraphNode({ node, selected, onSelect }: GraphNodeProps) {
             textOverflow: 'ellipsis',
           }}
         >
-          <span className={cn(selected ? 'opacity-100' : 'opacity-90', isGlobal && 'text-circuit-emerald')}>
+          <span className={cn(selected ? 'opacity-100' : 'opacity-90', isGlobal && 'text-circuit-sage-dark')}>
             {node.display_name}
           </span>
           {isGlobal && <span className="text-[9px] opacity-70">(global)</span>}
@@ -384,7 +384,7 @@ function ButtonIcon({
         e.stopPropagation();
         onClick();
       }}
-      className="h-8 w-8 rounded-lg border border-circuit-border bg-circuit-raised text-circuit-text flex items-center justify-center text-[10px] hover:bg-circuit-overlay hover:text-circuit-emerald transition-colors"
+      className="h-8 w-8 rounded-lg border border-circuit-border bg-circuit-raised text-circuit-text flex items-center justify-center text-[10px] hover:bg-circuit-overlay hover:text-circuit-sage-dark transition-colors"
     >
       <Icon className="h-4 w-4" />
     </button>

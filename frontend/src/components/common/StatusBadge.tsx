@@ -11,23 +11,23 @@ import { cn } from '@/utils/cn';
 
 interface StatusBadgeProps {
   status: string;
-  variant?: 'auto' | 'green' | 'indigo' | 'neutral' | 'warning' | 'error' | 'muted';
+  variant?: 'auto' | 'sage' | 'dusty-blue' | 'neutral' | 'warning' | 'error' | 'muted';
   showIcon?: boolean;
   className?: string;
 }
 
 const STATUS_VARIANTS: Record<string, Exclude<StatusBadgeProps['variant'], 'auto' | undefined>> = {
-  completed: 'green',
-  verified: 'green',
-  active: 'green',
-  satisfied: 'green',
-  published: 'green',
-  generated: 'green',
-  approved: 'green',
-  pending: 'indigo',
-  processing: 'indigo',
-  queued: 'indigo',
-  running: 'indigo',
+  completed: 'sage',
+  verified: 'sage',
+  active: 'sage',
+  satisfied: 'sage',
+  published: 'sage',
+  generated: 'sage',
+  approved: 'sage',
+  pending: 'dusty-blue',
+  processing: 'dusty-blue',
+  queued: 'dusty-blue',
+  running: 'dusty-blue',
   under_review: 'warning',
   'under-review': 'warning',
   pending_review: 'warning',
@@ -53,12 +53,12 @@ const VARIANT_CLASSES: Record<
   Exclude<StatusBadgeProps['variant'], 'auto' | undefined>,
   string
 > = {
-  green: 'border-coastal-success/40 bg-coastal-success/10 text-coastal-success',
-  indigo: 'border-coastal-dusty-blue/60 bg-coastal-dusty-blue/20 text-coastal-ink',
-  neutral: 'border-coastal-line bg-coastal-paper text-coastal-neutral',
-  warning: 'border-coastal-warning/40 bg-coastal-warning/10 text-coastal-warning',
-  error: 'border-coastal-error/40 bg-coastal-error/10 text-coastal-error',
-  muted: 'border-coastal-line bg-coastal-paper text-coastal-muted',
+  sage: 'border-circuit-sage/40 bg-circuit-sage/10 text-circuit-sage-dark',
+  'dusty-blue': 'border-circuit-dusty-blue/60 bg-circuit-dusty-blue/20 text-circuit-dusty-blue-dark',
+  neutral: 'border-circuit-border bg-circuit-surface text-circuit-muted',
+  warning: 'border-circuit-warning/40 bg-circuit-warning/10 text-circuit-warning',
+  error: 'border-circuit-error/40 bg-circuit-error/10 text-circuit-error',
+  muted: 'border-circuit-border bg-circuit-surface text-circuit-muted',
 };
 
 function getStatusIcon(variant: Exclude<StatusBadgeProps['variant'], 'auto' | undefined>, raw: string) {
@@ -67,13 +67,13 @@ function getStatusIcon(variant: Exclude<StatusBadgeProps['variant'], 'auto' | un
     return Loader2;
   }
   switch (variant) {
-    case 'green':
+    case 'sage':
       return CheckCircle2;
     case 'error':
       return XCircle;
     case 'warning':
       return AlertTriangle;
-    case 'indigo':
+    case 'dusty-blue':
       return Clock;
     case 'muted':
       return MinusCircle;

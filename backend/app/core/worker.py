@@ -185,7 +185,10 @@ class Worker:
                 if job_id_str is None:
                     due_job_id = self._poll_postgres_due()
                     if due_job_id is not None:
-                        self._process_job(due_job_id)
+                        # The PostgreSQL fallback has already moved this row
+                        # from PENDING to CLAIMED. Do not try to claim it a
+                        # second time in _process_job, or it will be stranded.
+                        self._process_job(due_job_id, already_claimed=True)
                         continue
                     time.sleep(1)
                     continue
@@ -259,7 +262,7 @@ class Worker:
 
     # -- job processing ------------------------------------------------------
 
-    def _process_job(self, job_id: UUID) -> None:
+    def _process_job(self, job_id: UUID, *, already_claimed: bool = False) -> None:
         settings = get_settings()
         session = self._session_factory()
         try:
@@ -273,10 +276,19 @@ class Worker:
 
             repo = QueuedJobRepository(session)
 
-            # Claim the row with row locking.
-            job = repo.claim(job_id)
+            # Redis delivery leaves the durable row PENDING, so this path
+            # claims it. The PostgreSQL fallback claims before dispatching
+            # here and must resume that CLAIMED row instead.
+            job = (
+                repo.get_for_update(job_id)
+                if already_claimed
+                else repo.claim(job_id)
+            )
             if job is None:
                 # Already claimed/completed/cancelled by another worker.
+                return
+            if already_claimed and job.status != QueuedJobStatus.CLAIMED:
+                session.rollback()
                 return
 
             # Cancellation check before starting.

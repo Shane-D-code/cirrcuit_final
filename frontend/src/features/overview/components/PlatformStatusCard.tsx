@@ -15,17 +15,24 @@ interface StatusRowProps {
 }
 
 const TONE_DOT: Record<CheckTone, string> = {
-  ok: 'bg-circuit-emerald shadow-[0_0_10px_rgba(16,185,129,0.6)]',
-  error: 'bg-circuit-danger',
-  pending: 'bg-circuit-amber animate-pulse-soft',
-  warning: 'bg-circuit-amber',
+  ok: 'bg-circuit-sage border-circuit-sage',
+  error: 'bg-circuit-error border-circuit-error',
+  pending: 'bg-circuit-dusty-blue border-circuit-dusty-blue',
+  warning: 'bg-circuit-amber border-circuit-amber',
 };
 
 const TONE_TEXT: Record<CheckTone, string> = {
-  ok: 'text-emerald-300',
-  error: 'text-red-300',
-  pending: 'text-amber-200',
-  warning: 'text-amber-200',
+  ok: 'text-circuit-sage-dark',
+  error: 'text-circuit-error',
+  pending: 'text-circuit-dusty-blue-dark',
+  warning: 'text-circuit-amber-dark',
+};
+
+const BADGE_BY_TONE: Record<CheckTone, { variant: 'sage' | 'dusty-blue' | 'error' | 'amber'; label: string }> = {
+  ok: { variant: 'sage', label: 'All checks passing' },
+  pending: { variant: 'dusty-blue', label: 'Checking services' },
+  error: { variant: 'error', label: 'Service unavailable' },
+  warning: { variant: 'amber', label: 'Attention required' },
 };
 
 function StatusRow({ label, detail, tone, statusLabel }: StatusRowProps) {
@@ -33,10 +40,13 @@ function StatusRow({ label, detail, tone, statusLabel }: StatusRowProps) {
     <li className="flex items-center justify-between gap-4 py-3">
       <div className="min-w-0">
         <p className="text-sm font-medium text-circuit-text">{label}</p>
-        <p className="mt-0.5 truncate text-xs text-circuit-faint">{detail}</p>
+        <p className="mt-0.5 truncate text-xs text-circuit-muted">{detail}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <span className={cn('h-1.5 w-1.5 rounded-full', TONE_DOT[tone])} aria-hidden="true" />
+        <span
+          className={cn('h-1.5 w-1.5 rounded-full shrink-0', TONE_DOT[tone])}
+          aria-hidden="true"
+        />
         <span className={cn('font-mono text-[10px] uppercase tracking-[0.12em]', TONE_TEXT[tone])}>
           {statusLabel}
         </span>
@@ -112,14 +122,7 @@ export function PlatformStatusCard() {
           ? 'error'
           : 'warning';
 
-  const overallBadge =
-    overallTone === 'ok'
-      ? { variant: 'emerald' as const, label: 'All checks passing' }
-      : overallTone === 'pending'
-        ? { variant: 'amber' as const, label: 'Checking services' }
-        : overallTone === 'error'
-          ? { variant: 'danger' as const, label: 'Service unavailable' }
-          : { variant: 'amber' as const, label: 'Attention required' };
+  const overallBadge = BADGE_BY_TONE[overallTone];
 
   const recheck = () => {
     void healthQuery.refetch();
@@ -131,10 +134,10 @@ export function PlatformStatusCard() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Activity className="h-4 w-4 text-circuit-emerald" aria-hidden="true" />
+            <Activity className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
             <h2 className="text-sm font-semibold text-circuit-text">Platform status</h2>
           </div>
-          <p className="mt-1 text-xs text-circuit-faint">Live checks against this local environment.</p>
+          <p className="mt-1 text-xs text-circuit-muted">Live checks against this local environment.</p>
         </div>
         <Button
           variant="ghost"
@@ -163,7 +166,7 @@ export function PlatformStatusCard() {
         <StatusRow label="PostGIS" detail={postgisDetail} tone={postgisTone} statusLabel={postgisLabel} />
       </ul>
 
-      <p className="mt-3 text-[11px] leading-relaxed text-circuit-faint">
+      <p className="mt-3 text-[11px] leading-relaxed text-circuit-muted">
         Readiness results refresh automatically every 60 seconds. Database connectivity and the
         PostGIS extension are verified by the backend readiness endpoint.
       </p>

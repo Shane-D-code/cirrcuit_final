@@ -21,6 +21,8 @@ export interface NavSection {
   label: string;
   route: string;
   icon: LucideIcon;
+  /** Section accent colour from the circuit palette, used for active states. */
+  color: 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta';
   allowedRoles?: Array<'ADMIN' | 'ANALYST' | 'OPERATOR' | 'VIEWER'>;
   items: NavItem[];
 }
@@ -34,6 +36,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Overview',
     route: '/overview',
     icon: LayoutDashboard,
+    color: 'sage',
     items: [
       {
         to: '/overview',
@@ -48,6 +51,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Materials',
     route: '/materials',
     icon: Layers,
+    color: 'sage',
     items: [
       {
         to: '/materials/explorer',
@@ -62,6 +66,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Compliance',
     route: '/compliance',
     icon: Shield,
+    color: 'amber',
     allowedRoles: ['ADMIN', 'ANALYST', 'OPERATOR'],
     items: [
       {
@@ -77,6 +82,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Network',
     route: '/network',
     icon: Network,
+    color: 'dusty-blue',
     items: [
       {
         to: '/network/summary',
@@ -91,6 +97,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Exchange',
     route: '/exchange',
     icon: TrendingUp,
+    color: 'pink',
     items: [
       {
         to: '/exchange/opportunities',
@@ -105,6 +112,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Transactions',
     route: '/transactions',
     icon: Truck,
+    color: 'amber',
     allowedRoles: ['ADMIN', 'ANALYST', 'OPERATOR'],
     items: [
       {
@@ -120,6 +128,7 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Intelligence',
     route: '/intelligence',
     icon: BarChart3,
+    color: 'cyan',
     allowedRoles: ['ADMIN', 'ANALYST'],
     items: [
       {

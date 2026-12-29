@@ -21,7 +21,7 @@ export function ModulePlaceholder({
     <div className="space-y-6">
       <Card className="relative overflow-hidden p-6 sm:p-8">
         <div className="pointer-events-none absolute inset-0 surface-grid opacity-40" />
-        <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-circuit-emerald/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-circuit-sage/10 blur-3xl" />
         <div className="relative max-w-3xl">
           <div className="flex flex-wrap items-center gap-3">
             <Badge variant="cyan">Planned module</Badge>
@@ -30,7 +30,7 @@ export function ModulePlaceholder({
             </span>
           </div>
           <div className="mt-6 flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-circuit-emerald/25 bg-circuit-emerald/10 text-emerald-300">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-circuit-sage/25 bg-circuit-sage/10 text-circuit-sage-dark">
               <Icon className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
@@ -52,7 +52,7 @@ export function ModulePlaceholder({
           <ul className="mt-5 space-y-3">
             {plannedCapabilities.map((capability) => (
               <li key={capability} className="flex items-start gap-3 text-sm text-circuit-muted">
-                <CircleDot className="mt-0.5 h-4 w-4 shrink-0 text-circuit-emerald" aria-hidden="true" />
+                <CircleDot className="mt-0.5 h-4 w-4 shrink-0 text-circuit-sage-dark" aria-hidden="true" />
                 <span>{capability}</span>
               </li>
             ))}

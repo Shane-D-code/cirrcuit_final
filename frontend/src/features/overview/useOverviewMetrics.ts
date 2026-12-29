@@ -80,7 +80,7 @@ export function useOverviewMetrics() {
         ingestionService.listJobs
           ? ingestionService.listJobs({ status: 'FAILED', page_size: 5 })
           : Promise.resolve({ items: [], total: 0, page: 1, page_size: 5, total_pages: 0 }),
-        standardsService.listStandards({ verification_status: 'UNVERIFIED', limit: 5 }),
+        standardsService.listStandards({ verification_status: 'unverified', limit: 5 }),
         materialIntelligenceService.pendingReviewCount(),
       ]);
 

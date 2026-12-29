@@ -9,6 +9,8 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { useCreateSupplyListing } from '@/hooks/useListings';
+import { getApiError, extractFieldErrors } from '@/utils/apiError';
+import { Alert } from '@/components/ui/Alert';
 import type {
   SupplyListingCreateInput,
   QuantityUnit,
@@ -70,38 +72,46 @@ export function CreateSupplyListingPage() {
     currency: 'INR',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
+    setApiError(null);
+    const nextErrors: Record<string, string> = {};
 
     if (!formData.facility_id) {
-      setErrors((prev) => ({ ...prev, facility_id: 'Facility is required' }));
+      nextErrors.facility_id = 'Facility is required';
     }
     if (!formData.material_profile_id) {
-      setErrors((prev) => ({ ...prev, material_profile_id: 'Material profile is required' }));
+      nextErrors.material_profile_id = 'Material profile is required';
     }
     if (!formData.material_concept_id) {
-      setErrors((prev) => ({ ...prev, material_concept_id: 'Material concept is required' }));
+      nextErrors.material_concept_id = 'Material concept is required';
     }
     if (!formData.available_quantity || parseFloat(formData.available_quantity) <= 0) {
-      setErrors((prev) => ({
-        ...prev,
-        available_quantity: 'Valid quantity is required',
-      }));
+      nextErrors.available_quantity = 'Valid quantity is required';
     }
     if (!formData.availability_date) {
-      setErrors((prev) => ({ ...prev, availability_date: 'Availability date is required' }));
+      nextErrors.availability_date = 'Availability date is required';
     }
     if (!formData.location) {
-      setErrors((prev) => ({ ...prev, location: 'Location is required' }));
+      nextErrors.location = 'Location is required';
     }
 
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
 
     createSupplyListing.mutate(formData, {
       onSuccess: () => {
         navigate('/exchange/my-listings');
+      },
+      onError: (error) => {
+        const parsed = getApiError(error);
+        setApiError(parsed.message);
+        setErrors(extractFieldErrors(parsed));
       },
     });
   };
@@ -118,6 +128,7 @@ export function CreateSupplyListingPage() {
       />
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {apiError && <Alert variant="error">{apiError}</Alert>}
         <Card className="p-5 sm:p-6">
           <h3 className="text-base font-semibold text-circuit-text mb-4">
             Material & Source

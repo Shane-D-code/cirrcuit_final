@@ -659,7 +659,7 @@ export function ScientificPropertyViewer({
                   </label>
                   <button
                     type="button"
-                    className="text-[11px] font-medium text-circuit-emerald underline-offset-2 hover:underline"
+                    className="text-[11px] font-medium text-circuit-sage-dark underline-offset-2 hover:underline"
                     onClick={() => setShowDefinitionForm((prev) => !prev)}
                   >
                     {showDefinitionForm
@@ -668,7 +668,7 @@ export function ScientificPropertyViewer({
                   </button>
                 </div>
                 {propertyDefinitions.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-circuit-border-strong px-3 py-2 text-xs text-circuit-muted">
+                  <p className="rounded-lg border border-dashed border-circuit-border px-3 py-2 text-xs text-circuit-muted">
                     No property definitions exist yet. Create one below to record an observation.
                   </p>
                 ) : (
@@ -1069,7 +1069,7 @@ export function ScientificPropertyViewer({
 
         <div className="space-y-2 p-3 sm:p-4">
           {observations.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-circuit-border-strong bg-circuit-void/25 px-4 py-10 text-center">
+            <div className="rounded-lg border border-dashed border-circuit-border bg-circuit-void/25 px-4 py-10 text-center">
               <FlaskConical
                 className="mx-auto h-6 w-6 text-circuit-faint"
                 aria-hidden="true"
@@ -1096,15 +1096,15 @@ export function ScientificPropertyViewer({
                   className={cn(
                     'rounded-lg border transition-colors',
                     selected
-                      ? 'border-circuit-emerald/45 bg-circuit-emerald/[0.045]'
-                      : 'border-circuit-border bg-circuit-void/25 hover:border-circuit-border-strong',
+                      ? 'border-circuit-sage/45 bg-circuit-sage-light'
+                      : 'border-circuit-border bg-circuit-void/25 hover:border-circuit-border',
                   )}
                 >
                   <button
                     type="button"
                     aria-expanded={selected}
                     onClick={() => onSelectObservation(selected ? '' : observation.id)}
-                    className="flex w-full items-start justify-between gap-3 px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/40"
+                    className="flex w-full items-start justify-between gap-3 px-3.5 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-sage/40"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1127,7 +1127,7 @@ export function ScientificPropertyViewer({
                         </span>
                         <span>
                           Normalised:{' '}
-                          <span className="font-mono text-circuit-lime">
+                          <span className="font-mono text-circuit-sage-dark">
                             {formatMeasurement(
                               normalisedDisplay,
                               observation.canonical_unit,
@@ -1143,7 +1143,7 @@ export function ScientificPropertyViewer({
                       </div>
                     </div>
                     {selected ? (
-                      <ChevronUp className="mt-1 h-4 w-4 shrink-0 text-circuit-emerald" aria-hidden="true" />
+                      <ChevronUp className="mt-1 h-4 w-4 shrink-0 text-circuit-sage-dark" aria-hidden="true" />
                     ) : (
                       <ChevronDown className="mt-1 h-4 w-4 shrink-0 text-circuit-faint" aria-hidden="true" />
                     )}
@@ -1154,7 +1154,7 @@ export function ScientificPropertyViewer({
                       <div className="grid gap-3 lg:grid-cols-2">
                         <div className="rounded-lg border border-circuit-border bg-circuit-void/35 p-3.5">
                           <div className="flex items-center gap-2">
-                            <Gauge className="h-4 w-4 text-circuit-lime" aria-hidden="true" />
+                            <Gauge className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
                             <h4 className="text-xs font-semibold uppercase tracking-[0.12em] text-circuit-muted">
                               Scientific values
                             </h4>
@@ -1303,7 +1303,7 @@ export function ScientificPropertyViewer({
                             </dl>
                             {observation.validation_messages &&
                             observation.validation_messages.length > 0 ? (
-                              <ul className="mt-3 space-y-1 rounded-md border border-circuit-amber/30 bg-circuit-amber/[0.06] px-2.5 py-2 text-[11px] leading-relaxed text-amber-100">
+                              <ul className="mt-3 space-y-1 rounded-md border border-circuit-amber/30 bg-circuit-amber-light px-2.5 py-2 text-[11px] leading-relaxed text-circuit-amber-dark">
                                 {observation.validation_messages.map((message) => (
                                   <li key={message}>• {message}</li>
                                 ))}
@@ -1312,7 +1312,7 @@ export function ScientificPropertyViewer({
                             {!observation.evidence_record_id &&
                             !observation.extraction_version_id &&
                             !observation.source_type ? (
-                              <p className="mt-3 rounded-md border border-circuit-amber/30 bg-circuit-amber/[0.06] px-2.5 py-2 text-[11px] leading-relaxed text-amber-100">
+                              <p className="mt-3 rounded-md border border-circuit-amber/30 bg-circuit-amber-light px-2.5 py-2 text-[11px] leading-relaxed text-circuit-amber-dark">
                                 This observation has no linked provenance yet. Link an evidence record or extraction version when re-recording to preserve traceability.
                               </p>
                             ) : null}

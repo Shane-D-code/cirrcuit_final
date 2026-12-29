@@ -117,7 +117,7 @@ export function DocumentLibraryPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {downloadError && <Alert variant="error">{downloadError}</Alert>}
       {documentsQuery.isError && (
         <Alert variant="error">
@@ -125,24 +125,32 @@ export function DocumentLibraryPage() {
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 min-[1200px]:grid-cols-[minmax(290px,320px)_minmax(0,1fr)] min-[1200px]:gap-5">
-        <Card className="min-w-0 overflow-hidden">
-          <div className="flex items-center gap-2 border-b border-circuit-border/70 px-4 py-3">
-            <Upload className="h-4 w-4 text-circuit-secondary" aria-hidden="true" />
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-circuit-secondary">
-              Document intake
-            </h2>
-          </div>
-          <DocumentUploadZone onDocumentUploaded={handleDocumentUploaded} />
-        </Card>
+      {/* ============ DOCUMENT INTAKE (TOP, CENTERED) ============ */}
+      <section aria-label="Document intake">
+        <div className="mx-auto max-w-4xl">
+          <Card className="overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-circuit-border/70 px-4 py-3">
+              <Upload className="h-4 w-4 text-circuit-secondary" aria-hidden="true" />
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-circuit-secondary">
+                Document intake
+              </h2>
+            </div>
+            <div className="p-4 sm:p-6">
+              <DocumentUploadZone onDocumentUploaded={handleDocumentUploaded} />
+            </div>
+          </Card>
+        </div>
+      </section>
 
-        <Card className="min-w-0 overflow-hidden">
+      {/* ============ DOCUMENT LIBRARY (BELOW, FULL-WIDTH) ============ */}
+      <section aria-label="Document library">
+        <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-circuit-border/70 px-4 py-3 sm:px-5">
-            <div className="min-w-0">
+            <div className="min-w-0 flex flex-col sm:flex-row sm:items-center sm:gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-circuit-secondary">
                 Document library
               </h2>
-              <p className="mt-0.5 text-sm text-circuit-text">
+              <p className="mt-0.5 sm:mt-0 text-sm text-circuit-text">
                 {total} document{total !== 1 ? 's' : ''} registered
               </p>
             </div>
@@ -166,7 +174,7 @@ export function DocumentLibraryPage() {
             isLoading={documentsQuery.isPending}
           />
         </Card>
-      </div>
+      </section>
 
       {selectedDocument && (
         <DocumentDetailsPanel

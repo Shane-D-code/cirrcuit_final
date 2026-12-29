@@ -62,6 +62,42 @@ export const ingestionService = {
     return response.data;
   },
 
+  async listEvidence(params?: {
+    document_id?: string;
+    review_status?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{
+    items: Array<{
+      id: string;
+      document_id: string;
+      document_filename: string;
+      extraction_result_id: string;
+      evidence_type: string;
+      page_number: number | null;
+      table_identifier: string | null;
+      source_text: string;
+      extraction_method: string;
+      extraction_confidence: number | null;
+      material_name: string | null;
+      property_name: string | null;
+      canonical_property: string | null;
+      raw_value: string | null;
+      raw_unit: string | null;
+      observation_id: string | null;
+      observation_status: string | null;
+      profile_id: string | null;
+      created_at: string | null;
+    }>;
+    total: number;
+    limit: number;
+    offset: number;
+  }> {
+    const response = await apiClient.get('/ingestion/evidence', { params });
+    return response.data;
+  },
+
   async listDocuments(params?: {
     page?: number;
     page_size?: number;

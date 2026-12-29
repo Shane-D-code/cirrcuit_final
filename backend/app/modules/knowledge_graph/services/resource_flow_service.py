@@ -120,6 +120,7 @@ class ResourceFlowService:
                 )
                 self._session.flush()
 
+        self._session.commit()
         return flow
 
     def get_flow(self, flow_id: UUID, organisation_id: UUID) -> ResourceFlow:
@@ -169,12 +170,13 @@ class ResourceFlowService:
             flow.evidence_reference = evidence_reference
 
         flow.updated_at = datetime.now(UTC)
-        self._session.flush()
+        self._session.commit()
         return flow
 
     def delete_flow(self, *, flow_id: UUID, organisation_id: UUID) -> None:
         flow = self.get_flow(flow_id, organisation_id)
         self._flows.delete(flow)
+        self._session.commit()
 
 
 __all__ = ["ResourceFlowService"]

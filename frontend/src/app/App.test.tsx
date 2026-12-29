@@ -210,15 +210,15 @@ describe('CIRCUIT application', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('navigates between modules from the sidebar', async () => {
+  it('navigates between modules from the top navigation', async () => {
     const user = userEvent.setup();
     renderWithProviders(<AppRoutes />, { route: '/' });
 
     expect(
       await screen.findByRole('heading', { name: /Make industrial resources work smarter/i }),
     ).toBeInTheDocument();
-    const sidebar = screen.getByRole('complementary', { name: 'Primary navigation' });
-    const materialsLink = within(sidebar).getByRole('link', { name: 'Materials' });
+    const topNav = screen.getByRole('navigation', { name: 'Primary navigation' });
+    const materialsLink = within(topNav).getByRole('link', { name: 'Materials' });
     await user.click(materialsLink);
 
     await waitFor(() => {
@@ -230,7 +230,7 @@ describe('CIRCUIT application', () => {
       await screen.findByRole('button', { name: /Upload Your First Document/i }),
     ).toBeInTheDocument();
     expect(
-      within(sidebar).getByRole('link', { name: 'Materials' }),
+      within(topNav).getByRole('link', { name: 'Materials' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,13 +23,17 @@ class PolicyClauseBase(BaseModel):
     document_version_id: UUID | None = None
     clause_reference: str = Field(min_length=1, max_length=128)
     clause_title: str | None = Field(default=None, max_length=255)
-    clause_type: str = Field(min_length=1, max_length=32)
+    clause_type: Literal["OBLIGATION", "PROHIBITION", "PERMISSION", "EXCEPTION", "EXEMPTION", "DEFINITION", "CONDITION"] = Field(
+        min_length=1, max_length=32
+    )
     clause_text: str = Field(min_length=1)
     page_number: int | None = None
     section_heading: str | None = Field(default=None, max_length=255)
     bounding_box: dict[str, Any] | None = None
     extraction_confidence: float | None = None
-    verification_status: str = Field(default="unverified", max_length=32)
+    verification_status: Literal["unverified", "verified"] = Field(
+        default="unverified", max_length=32
+    )
     review_status: str = Field(default="pending", max_length=32)
     supersedes_clause_id: UUID | None = None
     organisation_id: UUID | None = None
@@ -45,13 +49,17 @@ class PolicyClauseUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     clause_title: str | None = Field(default=None, max_length=255)
-    clause_type: str | None = Field(default=None, min_length=1, max_length=32)
+    clause_type: Literal["OBLIGATION", "PROHIBITION", "PERMISSION", "EXCEPTION", "EXEMPTION", "DEFINITION", "CONDITION"] | None = Field(
+        default=None, min_length=1, max_length=32
+    )
     clause_text: str | None = Field(default=None, min_length=1)
     page_number: int | None = None
     section_heading: str | None = Field(default=None, max_length=255)
     bounding_box: dict[str, Any] | None = None
     extraction_confidence: float | None = None
-    verification_status: str | None = Field(default=None, max_length=32)
+    verification_status: Literal["unverified", "verified"] | None = Field(
+        default=None, max_length=32
+    )
     review_status: str | None = Field(default=None, max_length=32)
     supersedes_clause_id: UUID | None = None
 

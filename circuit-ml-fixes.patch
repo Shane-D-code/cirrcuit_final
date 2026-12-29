@@ -1,0 +1,1165 @@
+diff --git a/backend/alembic/versions/0046_ml_updated_at.py b/backend/alembic/versions/0046_ml_updated_at.py
+new file mode 100644
+index 0000000..5ab6cbb
+--- /dev/null
++++ b/backend/alembic/versions/0046_ml_updated_at.py
+@@ -0,0 +1,34 @@
++"""Add missing updated_at columns to ML drift and forecast accuracy tables.
++
++Revision ID: 0046_ml_updated_at
++Revises: 0045_ml_document_extraction
++"""
++
++import sqlalchemy as sa
++
++from alembic import op
++
++revision = "0046_ml_updated_at"
++down_revision = "0045_ml_document_extraction"
++branch_labels = None
++depends_on = None
++
++TABLES = ("data_drift_records", "forecast_accuracy")
++
++
++def upgrade() -> None:
++    for table in TABLES:
++        op.add_column(
++            table,
++            sa.Column(
++                "updated_at",
++                sa.DateTime(timezone=True),
++                server_default=sa.text("now()"),
++                nullable=False,
++            ),
++        )
++
++
++def downgrade() -> None:
++    for table in TABLES:
++        op.drop_column(table, "updated_at")
+diff --git a/backend/app/api/v1/endpoints/ml_intelligence/datasets.py b/backend/app/api/v1/endpoints/ml_intelligence/datasets.py
+index 8d6d802..8f57eff 100644
+--- a/backend/app/api/v1/endpoints/ml_intelligence/datasets.py
++++ b/backend/app/api/v1/endpoints/ml_intelligence/datasets.py
+@@ -18,6 +18,21 @@ def _dataset_service(session: DbSession) -> DatasetService:
+     return DatasetService(session)
+ 
+ 
++def _serialize_dataset(dataset: Any) -> dict[str, Any]:
++    return {
++        "id": str(dataset.id),
++        "name": dataset.dataset_name,
++        "dataset_name": dataset.dataset_name,
++        "version": dataset.version,
++        "description": dataset.description,
++        "task_definition": dataset.task_definition,
++        "record_count": dataset.row_count,
++        "quality_notes": dataset.quality_notes,
++        "legal_reviewed": dataset.legal_reviewed,
++        "created_at": dataset.created_at.isoformat() if dataset.created_at else None,
++    }
++
++
+ def _feature_service(session: DbSession) -> FeatureService:
+     ds = DatasetService(session)
+     return FeatureService(session, ds)
+@@ -43,7 +58,7 @@ def extract_dataset(
+     task_definition: str | None = None,
+ ) -> Any:
+     service = _dataset_service(session)
+-    return service.extract_observation_dataset(
++    dataset = service.extract_observation_dataset(
+         current_user_org_id=current_user.organisation_id,
+         dataset_name=dataset_name,
+         version=version,
+@@ -52,6 +67,7 @@ def extract_dataset(
+         description=description,
+         task_definition=task_definition,
+     )
++    return _serialize_dataset(dataset)
+ 
+ 
+ @router.get(
+@@ -66,11 +82,12 @@ def list_datasets(
+     offset: int = Query(default=0, ge=0),
+ ) -> Any:
+     service = _dataset_service(session)
+-    return service.list_datasets(
++    datasets = service.list_datasets(
+         organisation_id=current_user.organisation_id,
+         limit=limit,
+         offset=offset,
+     )
++    return [_serialize_dataset(d) for d in datasets]
+ 
+ 
+ # ── Model registry endpoints ────────────────────────────────────────────
+@@ -123,10 +140,12 @@ def extract_features(
+     material_profile_id: UUID | None = None,
+ ) -> Any:
+     fs = _feature_service(session)
+-    return fs.extract_material_features(
++    df = fs.extract_material_features(
+         organisation_id=current_user.organisation_id,
+         material_profile_id=material_profile_id,
+     )
++    records = df.astype(object).where(df.notna(), None).to_dict(orient="records")
++    return {"row_count": len(records), "columns": list(df.columns), "rows": records}
+ 
+ 
+ @router.post(
+diff --git a/backend/app/api/v1/endpoints/ml_intelligence/drift.py b/backend/app/api/v1/endpoints/ml_intelligence/drift.py
+index 8bb8e24..b3b4ccf 100644
+--- a/backend/app/api/v1/endpoints/ml_intelligence/drift.py
++++ b/backend/app/api/v1/endpoints/ml_intelligence/drift.py
+@@ -69,6 +69,13 @@ def detect_drift(
+     """
+     import numpy as np
+ 
++    from app.core.exceptions import NotFoundError
++    from app.modules.policy.models.model_registry import ModelRegistry
++
++    model = session.get(ModelRegistry, model_id)
++    if model is None or model.organisation_id not in (None, current_user.organisation_id):
++        raise NotFoundError("model_not_found", "Model not found.")
++
+     ref = np.array(reference_values)
+     curr = np.array(current_values)
+ 
+@@ -122,6 +129,7 @@ def detect_drift(
+         detected_at=datetime.now(UTC),
+     )
+     session.add(drift_record)
++    session.flush()  # assigns the id used by the audit event
+     record_audit_event(
+         session,
+         organisation_id=current_user.organisation_id,
+diff --git a/backend/app/api/v1/endpoints/ml_intelligence/extraction.py b/backend/app/api/v1/endpoints/ml_intelligence/extraction.py
+index 19bd7fb..5077877 100644
+--- a/backend/app/api/v1/endpoints/ml_intelligence/extraction.py
++++ b/backend/app/api/v1/endpoints/ml_intelligence/extraction.py
+@@ -13,19 +13,18 @@ Model inference runs in the background worker, never inside a web request.
+ 
+ from __future__ import annotations
+ 
++import json
+ from typing import Any
+ from uuid import UUID
+ 
+ from fastapi import APIRouter, Path, status
+-from sqlalchemy import select, text
++from sqlalchemy import or_, select
+ 
+ from app.api.dependencies import CurrentUser, DbSession
+-from app.core.config import get_settings
+ from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
+ from app.models.user import UserRole
+ from app.modules.ml_intelligence.services.document_extraction_service import (
+     DocumentExtractionService,
+-    JOB_TYPE_ML_EXTRACTION,
+ )
+ from app.modules.ml_intelligence.services.family_classifier import (
+     JOB_TYPE_ML_CLASSIFY,
+@@ -35,8 +34,8 @@ from app.modules.ml_intelligence.services.range_check_service import (
+     RangeCheckService,
+ )
+ from app.modules.policy.models.model_registry import ModelRegistry
+-from app.services.job_queue_service import JobQueueService
+ from app.services.audit_service import record_audit_event
++from app.services.job_queue_service import JobQueueService
+ 
+ router = APIRouter(prefix="/ml-intelligence", tags=["ml-intelligence"])
+ 
+@@ -99,6 +98,19 @@ def get_extraction_job(
+ 
+ # ── Review and approve ────────────────────────────────────────────────
+ 
++@router.get(
++    "/extraction-results/pending-review",
++    summary="List extraction results pending human review",
++)
++def list_pending_review(
++    *,
++    current_user: CurrentUser,
++    session: DbSession,
++) -> Any:
++    service = _document_extraction_service(session)
++    return service.list_pending_review(current_user)
++
++
+ @router.get(
+     "/extraction-results/{extraction_result_id}",
+     summary="Get an extraction result for review",
+@@ -136,19 +148,6 @@ def review_extraction(
+     )
+ 
+ 
+-@router.get(
+-    "/extraction-results/pending-review",
+-    summary="List extraction results pending human review",
+-)
+-def list_pending_review(
+-    *,
+-    current_user: CurrentUser,
+-    session: DbSession,
+-) -> Any:
+-    service = _document_extraction_service(session)
+-    return service.list_pending_review(current_user)
+-
+-
+ # ── Classification (family suggestion - heavy inference in the worker) ──
+ 
+ 
+@@ -250,23 +249,41 @@ def list_model_cards(
+     current_user: CurrentUser,
+     session: DbSession,
+ ) -> Any:
+-    print("DEBUG: list_model_cards called!", flush=True)
+-    return [
+-        {
+-            "model_id": "test-id",
+-            "model_name": "test-model",
+-            "model_version": "1",
+-            "model_type": "extraction",
+-            "description": "test",
+-            "deployment_status": "candidate",
+-            "approval_status": "candidate",
+-            "revision": "deadbeef",
+-            "licence": "test",
+-            "known_limitations": None,
+-            "enabled": False,
+-            "dataset_version_id": None,
+-        }
+-    ]
++    models = session.scalars(
++        select(ModelRegistry)
++        .where(
++            or_(
++                ModelRegistry.organisation_id.is_(None),
++                ModelRegistry.organisation_id == current_user.organisation_id,
++            )
++        )
++        .order_by(ModelRegistry.created_at.desc())
++    ).all()
++    cards = []
++    for model in models:
++        config = model.evaluation_config or {}
++        if isinstance(config, str):  # rows written by older code
++            config = json.loads(config)
++        cards.append(
++            {
++                "model_id": str(model.id),
++                "model_name": model.model_name,
++                "model_version": model.model_version,
++                "model_type": model.model_type,
++                "description": model.description,
++                "deployment_status": model.deployment_status,
++                "approval_status": model.approval_status,
++                "revision": config.get("hf_revision") or model.artefact_hash,
++                "licence": config.get("licence") or "not recorded",
++                "known_limitations": model.known_limitations,
++                "enabled": model.deployment_status == "approved",
++                "metrics": model.evaluation_metrics or config.get("metrics") or {},
++                "dataset_version_id": str(model.dataset_version_id)
++                if model.dataset_version_id
++                else None,
++            }
++        )
++    return cards
+ 
+ 
+ @router.post(
+diff --git a/backend/app/core/worker.py b/backend/app/core/worker.py
+index 1c1470c..ad219b8 100644
+--- a/backend/app/core/worker.py
++++ b/backend/app/core/worker.py
+@@ -302,7 +302,9 @@ class Worker:
+                     handler, payload, settings.job_processing_timeout_seconds
+                 )
+                 duration_ms = max(0, int((time.perf_counter() - started) * 1000))
+-                repo.complete(job_id, duration_ms=duration_ms)
++                completed = repo.complete(job_id, duration_ms=duration_ms)
++                if "result" in payload:
++                    completed.payload = payload
+                 session.commit()
+                 self._queue.acknowledge(job.queue_name, job_id)
+                 self._jobs_processed += 1
+diff --git a/backend/app/modules/ml_intelligence/schemas/prediction.py b/backend/app/modules/ml_intelligence/schemas/prediction.py
+index bc5a576..54c9c59 100644
+--- a/backend/app/modules/ml_intelligence/schemas/prediction.py
++++ b/backend/app/modules/ml_intelligence/schemas/prediction.py
+@@ -173,6 +173,11 @@ class PropertyPredictionResult(BaseModel):
+     target_mean: float
+     target_std: float
+     data_sufficient: bool
++    model_id: str | None = None
++    model_version: str | None = None
++    beats_baseline: bool | None = None
++    split_strategy: str | None = None
++    warning: str | None = None
+ 
+ 
+ class PropertyValuePredictionRequest(BaseModel):
+diff --git a/backend/app/modules/ml_intelligence/services/family_classifier.py b/backend/app/modules/ml_intelligence/services/family_classifier.py
+index b3e45ef..099703b 100644
+--- a/backend/app/modules/ml_intelligence/services/family_classifier.py
++++ b/backend/app/modules/ml_intelligence/services/family_classifier.py
+@@ -384,7 +384,7 @@ class FamilyClassifier:
+                 "Licence: TabPFN v2 community/research - attribution required "
+                 "(see model card)."
+             ),
+-            evaluation_config=json.dumps(
++            evaluation_config=dict(
+                 {
+                     "hf_model_id": "Prior-Labs/TabPFN-v2-clf",
+                     "hf_revision": TABPFN_V2_CLF_REVISION,
+@@ -410,7 +410,7 @@ class FamilyClassifier:
+         evaluation = EvaluationResult(
+             model_id=model.id,
+             dataset_version_id=None,
+-            evaluation_config=json.dumps(
++            evaluation_config=dict(
+                 {
+                     "task": "material_family_classification",
+                     "split": "group_shuffle_split_by_source_paper",
+@@ -424,7 +424,7 @@ class FamilyClassifier:
+                     "skipped_missing_source": report.skipped_due_to_missing_source,
+                 }
+             ),
+-            metrics=json.dumps(
++            metrics=dict(
+                 {
+                     "macro_f1": report.macro_f1,
+                     "per_class": report.per_class["tabpfn_v2_clf"],
+@@ -452,8 +452,6 @@ class FamilyClassifier:
+         job context) and only returns a family if it is a gated, exposed
+         class; otherwise returns an abstain reason.
+         """
+-        from tabpfn.classifier import ModelVersion, TabPFNClassifier
+-
+         # Load the registered model to learn which families passed the gates.
+         model_row = self._session.scalar(
+             select(ModelRegistry).where(
+@@ -469,9 +467,20 @@ class FamilyClassifier:
+                 "model_revision": TABPFN_V2_CLF_REVISION,
+             }
+         config = model_row.evaluation_config or {}
++        if isinstance(config, str):  # rows written by older code
++            config = json.loads(config)
+         exposed = set(config.get("exposed_classes", []) or [])
+         gate_reasons = config.get("gate_reasons", {}) or {}
+ 
++        try:
++            from tabpfn.classifier import ModelVersion, TabPFNClassifier
++        except ImportError:
++            return {
++                "predicted_family": None,
++                "abstain_reason": "tabpfn is not installed (requirements-ml.txt)",
++                "model_revision": TABPFN_V2_CLF_REVISION,
++            }
++
+         X, y, sources, profile_ids, feature_names, skipped = self.build_dataset()
+         model = TabPFNClassifier.create_default_for_version(ModelVersion.V2)
+         # Assert the pinned v2 checkpoint.
+diff --git a/backend/app/modules/ml_intelligence/services/feature_service.py b/backend/app/modules/ml_intelligence/services/feature_service.py
+index 4e9ba66..86ea795 100644
+--- a/backend/app/modules/ml_intelligence/services/feature_service.py
++++ b/backend/app/modules/ml_intelligence/services/feature_service.py
+@@ -69,7 +69,7 @@ class FeatureService:
+                     "material_profile_id": str(obs.material_profile_id),
+                     "material_concept_id": str(obs.material_concept_id),
+                     "property_name": obs.property_name or "",
+-                    "canonical_property": obs.canonical_property or "",
++                    "canonical_property": obs.canonical_property or obs.property_name or "",
+                     "numeric_value": obs.numeric_value,
+                     "normalised_value": obs.normalised_value,
+                     "raw_unit": obs.raw_unit or "",
+@@ -91,9 +91,9 @@ class FeatureService:
+             df["value_for_features"] = numeric_vals
+ 
+             # Group by canonical property for aggregation
+-            property_groups = df.groupby("canonical_property")
++            property_groups = df.groupby(["material_profile_id", "canonical_property"])
+             feature_rows = []
+-            for prop, group in property_groups:
++            for (_, prop), group in property_groups:
+                 vals = group["value_for_features"].dropna()
+                 if len(vals) == 0:
+                     continue
+diff --git a/backend/app/modules/ml_intelligence/services/predictive_exchange_service.py b/backend/app/modules/ml_intelligence/services/predictive_exchange_service.py
+index 5d4af25..afd602e 100644
+--- a/backend/app/modules/ml_intelligence/services/predictive_exchange_service.py
++++ b/backend/app/modules/ml_intelligence/services/predictive_exchange_service.py
+@@ -20,7 +20,9 @@ from uuid import UUID
+ from sqlalchemy.orm import Session
+ 
+ from app.core.exceptions import NotFoundError, ValidationError
++from app.models.fulfilment.shipment import Shipment
+ from app.models.listing import DemandListing, SupplyListing
++from app.models.quotations import Order
+ from app.modules.ml_intelligence.models.predictive_exchange import (
+     ConversionPrediction,
+     CostEstimate,
+@@ -237,6 +239,28 @@ class PredictiveExchangeService:
+ 
+     # ---- Fulfilment risk prediction ----
+ 
++    def _require_visible_entity(
++        self,
++        organisation_id: UUID,
++        order_id: UUID | None,
++        shipment_id: UUID | None,
++    ) -> None:
++        """404 unless the order/shipment exists and involves this organisation."""
++        model, entity_id, name = (
++            (Order, order_id, "order")
++            if order_id is not None
++            else (Shipment, shipment_id, "shipment")
++        )
++        entity = self._session.get(model, entity_id)
++        parties = {
++            getattr(entity, column.key)
++            for column in model.__table__.columns
++            if column.key.endswith("organisation_id")
++        } if entity is not None else set()
++        if organisation_id not in parties:
++            raise NotFoundError(f"{name}_not_found", f"{name.title()} not found.")
++
++
+     def assess_fulfilment_risk(
+         self,
+         *,
+@@ -256,6 +280,8 @@ class PredictiveExchangeService:
+                 "Either order_id or shipment_id must be provided.",
+             )
+ 
++        self._require_visible_entity(organisation_id, order_id, shipment_id)
++
+         # Baseline risk assessment (insufficient data for ML model)
+         risk_score = 0.3  # Low-medium baseline
+         risk_level = "low"
+@@ -568,6 +594,12 @@ class PredictiveExchangeService:
+         data_sufficient: bool = False,
+     ) -> PredictiveAlert:
+         """Create a predictive alert."""
++        allowed = ("info", "low", "medium", "high", "critical")
++        severity = severity.lower()
++        if severity not in allowed:
++            raise ValidationError(
++                "invalid_severity", f"severity must be one of {list(allowed)}"
++            )
+         alert = PredictiveAlert(
+             organisation_id=organisation_id,
+             alert_type=alert_type,
+diff --git a/backend/app/modules/ml_intelligence/services/property_model_store.py b/backend/app/modules/ml_intelligence/services/property_model_store.py
+new file mode 100644
+index 0000000..7bd0b82
+--- /dev/null
++++ b/backend/app/modules/ml_intelligence/services/property_model_store.py
+@@ -0,0 +1,147 @@
++"""Save, register and serve trained property regressors.
++
++Only artefacts written by this module are loaded, and only when the file's
++SHA-256 matches the registry row (joblib files can execute code on load).
++"""
++
++from __future__ import annotations
++
++import hashlib
++import io
++from datetime import UTC, datetime
++from typing import Any
++from uuid import UUID, uuid4
++
++import joblib
++import pandas as pd
++from sqlalchemy import select
++from sqlalchemy.orm import Session
++
++from app.core.config import get_settings
++from app.modules.policy.models.model_registry import ModelRegistry
++from app.services.audit_service import record_audit_event
++
++
++def _model_name(target_property: str) -> str:
++    return f"property:{target_property}"[:128]
++
++
++def _root():
++    return get_settings().document_storage_path.parent / "models"
++
++
++def save_property_model(
++    session: Session,
++    *,
++    organisation_id: UUID,
++    target_property: str,
++    unit: str,
++    model: Any,
++    feature_names: list[str],
++    metrics: dict[str, float],
++    beats_baseline: bool,
++    sample_count: int,
++    split_strategy: str,
++) -> ModelRegistry:
++    buffer = io.BytesIO()
++    joblib.dump({"model": model, "features": feature_names, "unit": unit}, buffer)
++    content = buffer.getvalue()
++    relative = f"{organisation_id}/{uuid4()}.joblib"
++    path = _root() / relative
++    path.parent.mkdir(parents=True, exist_ok=True)
++    path.write_bytes(content)
++
++    record = ModelRegistry(
++        organisation_id=organisation_id,
++        model_name=_model_name(target_property),
++        model_version=datetime.now(UTC).strftime("%Y%m%d%H%M%S%f"),
++        model_type="regressor",
++        description=f"Random forest predicting {target_property}.",
++        artefact_hash=hashlib.sha256(content).hexdigest(),
++        artefact_path=relative,
++        evaluation_config={
++            "licence": "organisation-trained",
++            "beats_baseline": beats_baseline,
++            "sample_count": sample_count,
++            "split_strategy": split_strategy,
++            "features": feature_names,
++        },
++        evaluation_metrics=metrics,
++        known_limitations="Valid only within the range of the training samples.",
++    )
++    session.add(record)
++    session.flush()
++    record_audit_event(
++        session,
++        organisation_id=organisation_id,
++        actor_user_id=None,
++        action="ml.model_trained",
++        entity_type="model_registry",
++        entity_id=record.id,
++        metadata={"target_property": target_property, "metrics": metrics},
++    )
++    session.commit()
++    session.refresh(record)
++    return record
++
++
++def predict_with_approved_model(
++    session: Session,
++    *,
++    organisation_id: UUID,
++    target_property: str,
++    input_features: dict[str, Any],
++    model_version: str | None,
++) -> dict[str, Any] | None:
++    """Return a trained-model prediction, or None to use the statistical baseline."""
++    stmt = select(ModelRegistry).where(
++        ModelRegistry.organisation_id == organisation_id,
++        ModelRegistry.model_name == _model_name(target_property),
++        ModelRegistry.deployment_status == "approved",
++        ModelRegistry.artefact_path.is_not(None),
++    )
++    if model_version:
++        stmt = stmt.where(ModelRegistry.model_version == model_version)
++    record = session.scalars(stmt.order_by(ModelRegistry.created_at.desc())).first()
++    if record is None or not record.evaluation_config.get("beats_baseline"):
++        return None
++
++    path = (_root() / record.artefact_path).resolve()
++    if not path.is_relative_to(_root().resolve()) or not path.is_file():
++        return None
++    content = path.read_bytes()
++    if hashlib.sha256(content).hexdigest() != record.artefact_hash:
++        return None
++    bundle = joblib.load(io.BytesIO(content))
++
++    values: dict[str, float] = {}
++    for name in bundle["features"]:
++        value = input_features.get(name)
++        if isinstance(value, (int, float)) and not isinstance(value, bool):
++            values[name] = float(value)
++    if len(values) * 2 < len(bundle["features"]):
++        return None  # too little input to say anything sample-specific
++
++    frame = pd.DataFrame([values], columns=bundle["features"], dtype=float)
++    predicted = float(bundle["model"].predict(frame)[0])
++    metrics = record.evaluation_metrics
++    sample_count = record.evaluation_config["sample_count"]
++    return {
++        "target_property": target_property,
++        "predicted_value": predicted,
++        "unit": bundle["unit"],
++        "prediction_method": "random_forest",
++        "model_version": record.model_version,
++        "confidence": max(0.0, min(1.0, metrics["r2"])),
++        "uncertainty": metrics["rmse"],
++        "sample_count": sample_count,
++        "data_quality_warning": (
++            "Trained on fewer than 30 samples." if sample_count < 30 else None
++        ),
++        "prediction_timestamp": None,
++        "explanation": (
++            f"Random forest using {len(values)} of {len(bundle['features'])} "
++            f"features; holdout MAE {metrics['mae']:.3g} against "
++            f"{metrics['baseline_mae']:.3g} for the mean baseline."
++        ),
++    }
+diff --git a/backend/app/modules/ml_intelligence/services/property_prediction_service.py b/backend/app/modules/ml_intelligence/services/property_prediction_service.py
+index 78cae64..f77a2e1 100644
+--- a/backend/app/modules/ml_intelligence/services/property_prediction_service.py
++++ b/backend/app/modules/ml_intelligence/services/property_prediction_service.py
+@@ -15,8 +15,10 @@ from uuid import UUID
+ import numpy as np
+ import pandas as pd
+ from sklearn.ensemble import RandomForestRegressor
++from sklearn.impute import SimpleImputer
+ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+-from sklearn.model_selection import train_test_split
++from sklearn.model_selection import GroupShuffleSplit, train_test_split
++from sklearn.pipeline import make_pipeline
+ from sqlalchemy import or_, select
+ from sqlalchemy.orm import Session
+ 
+@@ -24,6 +26,13 @@ from app.core.exceptions import NotFoundError, ValidationError
+ from app.models.material_property_observation import MaterialPropertyObservation
+ from app.modules.ml_intelligence.services.dataset_service import DatasetService
+ from app.modules.ml_intelligence.services.feature_service import FeatureService
++from app.modules.ml_intelligence.services.property_model_store import (
++    predict_with_approved_model,
++    save_property_model,
++)
++
++MIN_TRAINING_SAMPLES = 10
++MIN_FEATURE_COVERAGE = 0.3
+ 
+ 
+ class PropertyPredictionService:
+@@ -49,24 +58,23 @@ class PropertyPredictionService:
+         test_size: float = 0.2,
+         random_state: int = 42,
+     ) -> dict[str, Any]:
+-        """Train a model to predict a material property.
+-
+-        Uses normalised_value as target and other available features
+-        as predictors. Only uses observations that would have been
+-        available at prediction time (no future leakage).
+-
+-        Args:
+-            target_property: Property name to predict (e.g., "SiO2 content").
+-            model_type: "random_forest" (supported). xgboost/lightgbm/catboost
+-                are deferred pending dependency installation and data.
++        """Train a regressor for one property from the sample's other measurements.
+ 
+-        Returns:
+-            Training results with metrics, feature importance, and model info.
++        Features are the other verified numeric properties measured on the same
++        sample. The holdout is grouped by material profile where possible, and
++        the model is compared with a predict-the-training-mean baseline. The
++        model is saved and registered as a candidate; it serves predictions only
++        after an administrator approves it.
+         """
+-        # Load observations for this property
++        if model_type != "random_forest":
++            raise ValidationError(
++                "invalid_model_type",
++                f"Model type '{model_type}' not yet supported. Use 'random_forest'.",
++            )
++
+         stmt = select(MaterialPropertyObservation).where(
+             MaterialPropertyObservation.is_superseded.is_(False),
+-            MaterialPropertyObservation.property_name == target_property,
++            MaterialPropertyObservation.observation_status == "VERIFIED",
+             or_(
+                 MaterialPropertyObservation.organisation_id.is_(None),
+                 MaterialPropertyObservation.organisation_id == organisation_id,
+@@ -77,98 +85,113 @@ class PropertyPredictionService:
+                 MaterialPropertyObservation.material_profile_id == material_profile_id
+             )
+ 
+-        observations = list(self._session.scalars(stmt).all())
+-        if len(observations) < 10:
+-            raise ValidationError(
+-                "insufficient_data",
+-                f"Need at least 10 observations for property prediction, got {len(observations)}.",
+-            )
+-
+-        # Build feature matrix
+-        rows = []
+-        targets = []
+-        for obs in observations:
+-            target_val = (
++        samples: dict[tuple[str, str], dict[str, list[float]]] = {}
++        unit = ""
++        for obs in self._session.scalars(stmt):
++            value = (
+                 obs.normalised_value
+                 if obs.normalised_value is not None
+                 else obs.numeric_value
+             )
+-            if target_val is None:
++            if value is None:
+                 continue
+-
+-            # Features: confidence, measurement method encoded, test standard encoded
+-            rows.append(
+-                {
+-                    "confidence_score": obs.confidence_score
+-                    if obs.confidence_score is not None
+-                    else 0.0,
+-                    "has_measurement_method": 1.0 if obs.measurement_method else 0.0,
+-                    "has_test_standard": 1.0 if obs.test_standard else 0.0,
+-                    "has_sample_date": 1.0 if obs.sample_date else 0.0,
+-                    "has_measurement_date": 1.0 if obs.measurement_date else 0.0,
+-                    "has_evidence": 1.0 if obs.evidence_record_id else 0.0,
+-                    "has_extraction": 1.0 if obs.extraction_version_id else 0.0,
+-                    "observation_is_verified": 1.0
+-                    if obs.observation_status == "VERIFIED"
+-                    else 0.0,
+-                }
++            if target_property in (obs.property_name, obs.canonical_property):
++                name = target_property
++                unit = obs.canonical_unit or obs.raw_unit or unit
++            else:
++                name = obs.canonical_property or obs.property_name
++            key = (str(obs.material_profile_id), obs.sample_identifier or "")
++            samples.setdefault(key, {}).setdefault(name, []).append(float(value))
++
++        rows = {
++            key: {name: float(np.mean(v)) for name, v in props.items()}
++            for key, props in samples.items()
++            if target_property in props
++        }
++        if len(rows) < MIN_TRAINING_SAMPLES:
++            raise ValidationError(
++                "insufficient_data",
++                f"Need at least {MIN_TRAINING_SAMPLES} samples with a verified "
++                f"'{target_property}' value, got {len(rows)}.",
+             )
+-            targets.append(float(target_val))
+ 
+-        if len(rows) < 10:
++        frame = pd.DataFrame.from_dict(rows, orient="index")
++        y = frame.pop(target_property).to_numpy()
++        X = frame.loc[:, frame.notna().mean() >= MIN_FEATURE_COVERAGE]
++        X = X[sorted(X.columns)]
++        if X.shape[1] == 0:
+             raise ValidationError(
+-                "insufficient_complete_data",
+-                "Not enough observations with complete target values.",
++                "no_predictor_features",
++                "The samples have no other measured properties to predict from.",
+             )
+ 
+-        X = pd.DataFrame(rows)
+-        y = np.array(targets)
+-
+-        # Train/test split
+-        X_train, X_test, y_train, y_test = train_test_split(
+-            X, y, test_size=test_size, random_state=random_state
+-        )
+-
+-        # Train model
+-        if model_type == "random_forest":
+-            model = RandomForestRegressor(
+-                n_estimators=100, max_depth=10, random_state=random_state
++        groups = [key[0] for key in rows]
++        if len(set(groups)) >= 5:
++            splitter = GroupShuffleSplit(
++                n_splits=1, test_size=test_size, random_state=random_state
+             )
++            train_idx, test_idx = next(splitter.split(X, y, groups))
++            split_strategy = "grouped_by_material_profile"
+         else:
+-            raise ValidationError(
+-                "invalid_model_type",
+-                f"Model type '{model_type}' not yet supported. Use 'random_forest'.",
++            train_idx, test_idx = train_test_split(
++                np.arange(len(y)), test_size=test_size, random_state=random_state
+             )
++            split_strategy = "random"
+ 
+-        model.fit(X_train, y_train)
+-
+-        # Evaluate
+-        y_pred = model.predict(X_test)
+-        mae = mean_absolute_error(y_test, y_pred)
+-        rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+-        r2 = r2_score(y_test, y_pred)
+-
+-        # Feature importance
+-        feature_importance = {}
+-        if hasattr(model, "feature_importances_"):
+-            for name, imp in zip(X.columns, model.feature_importances_):
+-                feature_importance[name] = float(imp)
++        model = make_pipeline(
++            SimpleImputer(strategy="median", keep_empty_features=True),
++            RandomForestRegressor(
++                n_estimators=200, max_depth=10, random_state=random_state
++            ),
++        )
++        model.fit(X.iloc[train_idx], y[train_idx])
++        y_test = y[test_idx]
++        y_pred = model.predict(X.iloc[test_idx])
++        mae = float(mean_absolute_error(y_test, y_pred))
++        rmse = float(np.sqrt(mean_squared_error(y_test, y_pred)))
++        r2 = float(r2_score(y_test, y_pred)) if len(y_test) > 1 else 0.0
++        baseline_mae = float(np.mean(np.abs(y_test - y[train_idx].mean())))
++        beats_baseline = mae < baseline_mae
++
++        warnings = []
++        if split_strategy == "random":
++            warnings.append("Fewer than 5 material profiles: holdout may be optimistic.")
++        if not beats_baseline:
++            warnings.append("Model does not beat the mean baseline and will not be used.")
++
++        metrics = {"mae": mae, "rmse": rmse, "r2": r2, "baseline_mae": baseline_mae}
++        record = save_property_model(
++            self._session,
++            organisation_id=organisation_id,
++            target_property=target_property,
++            unit=unit,
++            model=model,
++            feature_names=X.columns.tolist(),
++            metrics=metrics,
++            beats_baseline=beats_baseline,
++            sample_count=len(y),
++            split_strategy=split_strategy,
++        )
+ 
+         return {
+             "target_property": target_property,
+             "model_type": model_type,
+-            "train_samples": len(X_train),
+-            "test_samples": len(X_test),
+-            "metrics": {
+-                "mae": float(mae),
+-                "rmse": float(rmse),
+-                "r2": float(r2),
++            "train_samples": len(train_idx),
++            "test_samples": len(test_idx),
++            "metrics": metrics,
++            "feature_importance": {
++                name: float(imp)
++                for name, imp in zip(X.columns, model[-1].feature_importances_)
+             },
+-            "feature_importance": feature_importance,
+             "feature_names": X.columns.tolist(),
+             "target_mean": float(y.mean()),
+             "target_std": float(y.std()),
+             "data_sufficient": True,
++            "model_id": str(record.id),
++            "model_version": record.model_version,
++            "beats_baseline": beats_baseline,
++            "split_strategy": split_strategy,
++            "warning": " ".join(warnings) or None,
+         }
+ 
+     def predict_property(
+@@ -189,10 +212,23 @@ class PropertyPredictionService:
+         Returns:
+             Dict with predicted value, unit, confidence, and provenance.
+         """
++        trained = predict_with_approved_model(
++            self._session,
++            organisation_id=organisation_id,
++            target_property=target_property,
++            input_features=input_features,
++            model_version=model_version,
++        )
++        if trained is not None:
++            return trained
++
+         # Get historical observations for this property
+         stmt = select(MaterialPropertyObservation).where(
+             MaterialPropertyObservation.is_superseded.is_(False),
+-            MaterialPropertyObservation.property_name == target_property,
++            or_(
++                MaterialPropertyObservation.property_name == target_property,
++                MaterialPropertyObservation.canonical_property == target_property,
++            ),
+             or_(
+                 MaterialPropertyObservation.organisation_id.is_(None),
+                 MaterialPropertyObservation.organisation_id == organisation_id,
+@@ -232,7 +268,7 @@ class PropertyPredictionService:
+             "predicted_value": mean_val,
+             "unit": observations[0].canonical_unit or observations[0].raw_unit or "",
+             "prediction_method": "historical_mean",
+-            "model_version": model_version or "baseline-1.0",
++            "model_version": "baseline-1.0",
+             "confidence": max(
+                 0.0, min(1.0, 1.0 - (std_val / abs(mean_val) if mean_val != 0 else 1.0))
+             ),
+diff --git a/backend/app/modules/ml_intelligence/services/quality_service.py b/backend/app/modules/ml_intelligence/services/quality_service.py
+index 81cd4d7..b7d3771 100644
+--- a/backend/app/modules/ml_intelligence/services/quality_service.py
++++ b/backend/app/modules/ml_intelligence/services/quality_service.py
+@@ -24,7 +24,10 @@ from app.modules.ml_intelligence.models.quality import QualityReview
+ from app.modules.ml_intelligence.repositories.prediction_record_repository import (
+     PredictionRecordRepository,
+ )
+-from app.modules.ml_intelligence.repositories.quality import QualityReviewRepository
++from app.modules.ml_intelligence.repositories.quality import (
++    MaterialQualityAnomalyRepository,
++    QualityReviewRepository,
++)
+ from app.modules.ml_intelligence.services.anomaly_detection_service import (
+     AnomalyDetectionService,
+ )
+@@ -56,7 +59,7 @@ class QualityService:
+         self._dataset_service = dataset_service
+         self._anomaly_service = anomaly_service
+         self._prediction_service = prediction_service
+-        self._anomalies = None  # type: ignore[assignment]
++        self._anomalies = MaterialQualityAnomalyRepository(session)
+         self._reviews = QualityReviewRepository(session)
+         self._predictions = PredictionRecordRepository(session)
+ 
+diff --git a/backend/app/tests/test_migrations.py b/backend/app/tests/test_migrations.py
+index d5f03b0..54bdce4 100644
+--- a/backend/app/tests/test_migrations.py
++++ b/backend/app/tests/test_migrations.py
+@@ -12,7 +12,7 @@ def test_migrations_are_at_head_and_create_expected_schema(
+     db_session: Session,
+     alembic_head: str,
+ ) -> None:
+-    assert alembic_head == "0045_ml_document_extraction"
++    assert alembic_head == "0046_ml_updated_at"
+ 
+     tables = set(
+         db_session.scalars(
+diff --git a/backend/app/tests/test_ml_end_to_end.py b/backend/app/tests/test_ml_end_to_end.py
+new file mode 100644
+index 0000000..0a4f2e7
+--- /dev/null
++++ b/backend/app/tests/test_ml_end_to_end.py
+@@ -0,0 +1,181 @@
++"""End-to-end checks for the ML API: training, approval, serving and job results."""
++
++import uuid
++from datetime import UTC, datetime
++
++from sqlalchemy.orm import Session
++
++from app.core.worker import Worker
++from app.models.material_concept import MaterialConcept
++from app.models.material_profile import MaterialProfile
++from app.models.material_property_observation import MaterialPropertyObservation
++from app.models.property_definition import PropertyDefinition
++from app.models.user import UserRole
++
++
++def _admin(register_organisation, login, auth_headers, set_user_role):
++    reg = register_organisation(email="ml-admin@example.com")
++    set_user_role(reg["user"]["id"], UserRole.ADMIN)
++    headers = auth_headers(login("ml-admin@example.com")["access_token"])
++    return uuid.UUID(reg["user"]["organisation_id"]), headers
++
++
++def _seed_samples(db_session, organisation_id):
++    """30 samples over 6 profiles where CaO = 90 - SiO2."""
++    suffix = uuid.uuid4().hex[:6]
++    concept = MaterialConcept(
++        canonical_code=f"ML-{suffix}",
++        preferred_name="Synthetic ash",
++        ontology_version="1.0",
++        lifecycle_status="ACTIVE",
++    )
++    definitions = {
++        name: PropertyDefinition(
++            property_code=f"{name.upper()}_{suffix}",
++            preferred_name=name,
++            property_category="chemical_composition",
++            data_type="NUMERIC",
++            canonical_unit="%",
++            measurement_dimension="ratio",
++            valid_measurement_units=["%"],
++            is_quantitative=True,
++            ontology_version="1.0",
++        )
++        for name in ("SiO2", "CaO")
++    }
++    db_session.add_all([concept, *definitions.values()])
++    db_session.flush()
++    for p in range(6):
++        profile = MaterialProfile(
++            material_concept_id=concept.id,
++            organisation_id=organisation_id,
++            profile_type="GLOBAL_REFERENCE",
++            profile_name=f"{suffix}-{p}",
++            profile_status="ACTIVE",
++        )
++        db_session.add(profile)
++        db_session.flush()
++        for i in range(5):
++            sio2 = 30.0 + (p * 5 + i * 3) % 30
++            for name, value in (("SiO2", sio2), ("CaO", 90.0 - sio2)):
++                db_session.add(
++                    MaterialPropertyObservation(
++                        material_profile_id=profile.id,
++                        material_concept_id=concept.id,
++                        property_definition_id=definitions[name].id,
++                        property_name=name,
++                        raw_value=str(value),
++                        numeric_value=value,
++                        raw_unit="%",
++                        canonical_unit="%",
++                        sample_identifier=f"s{p}-{i}",
++                        organisation_id=organisation_id,
++                        observation_status="VERIFIED",
++                        observed_at=datetime.now(UTC),
++                    )
++                )
++    db_session.commit()
++
++
++def test_train_approve_predict(
++    client, register_organisation, login, auth_headers, set_user_role, db_session
++):
++    org, headers = _admin(register_organisation, login, auth_headers, set_user_role)
++    _seed_samples(db_session, org)
++    predict = {"target_property": "SiO2", "input_features": {"CaO": 55.0}}
++
++    trained = client.post(
++        "/api/v1/predictions/property/train",
++        json={"target_property": "SiO2"},
++        headers=headers,
++    )
++    assert trained.status_code == 200, trained.text
++    body = trained.json()
++    assert body["beats_baseline"] is True
++    assert body["split_strategy"] == "grouped_by_material_profile"
++
++    # A candidate model is not served.
++    before = client.post(
++        "/api/v1/predictions/property/predict", json=predict, headers=headers
++    )
++    assert before.json()["prediction_method"] == "historical_mean"
++
++    toggled = client.post(
++        f"/api/v1/ml-intelligence/models/{body['model_id']}/toggle", headers=headers
++    )
++    assert toggled.status_code == 200, toggled.text
++
++    after = client.post(
++        "/api/v1/predictions/property/predict", json=predict, headers=headers
++    ).json()
++    assert after["prediction_method"] == "random_forest"
++    assert abs(after["predicted_value"] - 35.0) < 4
++
++    cards = client.get("/api/v1/ml-intelligence/models", headers=headers).json()
++    assert body["model_id"] in [c["model_id"] for c in cards]
++
++
++def test_classify_job_result_is_saved(
++    client, register_organisation, login, auth_headers, set_user_role, db_session
++):
++    _, headers = _admin(register_organisation, login, auth_headers, set_user_role)
++    job = client.post(
++        "/api/v1/ml-intelligence/classify", json={"SiO2": 35}, headers=headers
++    )
++    assert job.status_code == 202, job.text
++    job_id = job.json()["job_id"]
++
++    # The worker must share the test transaction to see the uncommitted job.
++    connection = db_session.connection()
++    Worker(
++        worker_id="test",
++        session_factory=lambda: Session(
++            bind=connection, join_transaction_mode="create_savepoint"
++        ),
++    )._process_job(uuid.UUID(job_id))
++
++    status = client.get(
++        f"/api/v1/ml-intelligence/classify/jobs/{job_id}", headers=headers
++    ).json()
++    assert status["status"].lower() == "completed", status
++    assert status["suggestion"]["abstain_reason"] == "classifier not registered"
++
++
++def test_previously_crashing_endpoints(
++    client, register_organisation, login, auth_headers, set_user_role, db_session
++):
++    org, headers = _admin(register_organisation, login, auth_headers, set_user_role)
++    _seed_samples(db_session, org)
++    missing = uuid.uuid4()
++
++    def call(method, path, expected, **kwargs):
++        response = client.request(method, f"/api/v1{path}", headers=headers, **kwargs)
++        assert response.status_code == expected, f"{path}: {response.text}"
++        return response.json()
++
++    call(
++        "POST",
++        "/ml-intelligence/datasets/extract",
++        201,
++        params={"dataset_name": "d", "version": "1"},
++    )
++    assert call("GET", "/ml-intelligence/datasets", 200)[0]["record_count"] == 60
++    assert call("POST", "/ml-intelligence/features/extract", 200)["row_count"] == 12
++    call("GET", f"/forecasts/{missing}/accuracy", 200)
++    call("GET", "/drift/records", 200)
++    call(
++        "POST",
++        "/drift/detect",
++        404,
++        params={"model_id": str(missing), "feature_name": "x"},
++        json={"reference_values": [1], "current_values": [2]},
++    )
++    call("GET", f"/exchange/orders/{missing}/fulfilment-risk", 404)
++    call("GET", f"/exchange/shipments/{missing}/fulfilment-risk", 404)
++    call(
++        "POST",
++        "/exchange/alerts",
++        422,
++        params={"alert_type": "risk", "severity": "nope", "title": "t"},
++    )
++    call("GET", "/ml-intelligence/extraction-results/pending-review", 200)
+diff --git a/backend/requirements-ml.txt b/backend/requirements-ml.txt
+new file mode 100644
+index 0000000..d5306c0
+--- /dev/null
++++ b/backend/requirements-ml.txt
+@@ -0,0 +1,3 @@
++# Optional: material family classifier (downloads weights from Hugging Face).
++-r requirements.txt
++tabpfn>=2.0
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+index 9f17088..b410b26 100644
+--- a/backend/requirements.txt
++++ b/backend/requirements.txt
+@@ -25,3 +25,4 @@ cryptography>=51.0,<52.0
+ numpy>=1.26,<3.0
+ pandas>=2.2,<3.0
+ scikit-learn>=1.5,<2.0
++joblib>=1.3,<2.0
+diff --git a/backend/scripts/train_family_classifier.py b/backend/scripts/train_family_classifier.py
+index 1c51045..c18de40 100644
+--- a/backend/scripts/train_family_classifier.py
++++ b/backend/scripts/train_family_classifier.py
+@@ -26,7 +26,7 @@ if str(BACKEND) not in sys.path:
+ import app.models  # noqa: F401 - configure SQLAlchemy mappers
+ import app.modules.knowledge_graph.models  # noqa: F401 - resolves 'Facility' string relationships
+ from app.db.session import SessionLocal  # noqa: E402
+-from app.db.tenant import clear_tenant_context, set_tenant_context  # noqa: E402
++from app.db.tenant import clear_tenant_context  # noqa: E402
+ from app.modules.ml_intelligence.services.family_classifier import (  # noqa: E402
+     FamilyClassifier,
+     GATE_MIN_PRECISION,
+@@ -34,12 +34,15 @@ from app.modules.ml_intelligence.services.family_classifier import (  # noqa: E4
+     GATE_MIN_TEST_SOURCES,
+     TABPFN_V2_CLF_REVISION,
+ )
++from app.modules.ml_intelligence.services.open_dataset_ingestion import (  # noqa: E402
++    OpenDatasetIngestionService,
++)
+ 
+ 
+ def main() -> int:
+     session = SessionLocal()
+     try:
+-        set_tenant_context(session, "6310d4be-fd75-44ff-9778-b70c8f636ac7")
++        OpenDatasetIngestionService(session)._set_reference_tenant()
+         classifier = FamilyClassifier(session)
+         report = classifier.evaluate()
+         print(json.dumps({

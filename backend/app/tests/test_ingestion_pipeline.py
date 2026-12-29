@@ -4,6 +4,7 @@ from uuid import uuid4
 import fitz  # type: ignore[import-not-found]
 
 from app.modules.ingestion.extraction.pipeline import ExtractionPipeline
+from app.modules.ingestion.extractors.base import ExtractedDocument, ExtractedPage
 from app.modules.ingestion.extractors.router import ExtractorRouter
 from app.modules.ingestion.models.document import DocumentFormat
 
@@ -53,6 +54,58 @@ def test_pipeline_pdf_extraction() -> None:
     assert "55.8" in package.full_text
     assert not package.has_scanned_pages
     assert package.ocr_available is True
+
+
+def test_ocr_page_text_is_used_for_semantic_extraction() -> None:
+    document_id = uuid4()
+    native = ExtractedDocument(
+        document_id=document_id,
+        document_format=DocumentFormat.PDF,
+        pages=[ExtractedPage(page_number=1, text="", is_scanned=True)],
+        total_pages=1,
+        has_scanned_pages=True,
+    )
+    ocr = ExtractedDocument(
+        document_id=document_id,
+        document_format=DocumentFormat.PDF,
+        pages=[
+            ExtractedPage(
+                page_number=1,
+                text="Steel slag contains CaO.",
+                is_scanned=True,
+                ocr_confidence=91.0,
+                source="ocr",
+            )
+        ],
+        total_pages=1,
+        has_scanned_pages=True,
+    )
+
+    class _Router:
+        def is_ocr_available(self) -> bool:
+            return True
+
+        def get_extractor(self, _document_format):
+            return self
+
+        def get_ocr(self):
+            return self
+
+        def extract(self, *_args, **kwargs):
+            if kwargs.get("pages_to_ocr") is not None:
+                return ocr
+            return native
+
+    package = ExtractionPipeline(_Router()).run(
+        document_id=document_id,
+        document_format=DocumentFormat.PDF,
+        storage_key="scanned.pdf",
+        storage=_FakeStorage(),
+    )
+
+    assert "Steel slag contains CaO." in package.full_text
+    assert [material.name.lower() for material in package.materials] == ["steel slag"]
+    assert package.materials[0].page_number == 1
 
 
 def test_pipeline_missing_document_errors() -> None:

@@ -64,7 +64,7 @@ export function MaterialsOverviewPage() {
           
           <div className="grid gap-6 md:grid-cols-3">
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-circuit-accent mb-2">
+              <div className="flex items-center gap-2 text-circuit-sage-dark mb-2">
                 <FileText className="h-5 w-5" aria-hidden="true" />
                 <span className="font-mono text-xs uppercase tracking-wider">Step 1</span>
               </div>
@@ -77,7 +77,7 @@ export function MaterialsOverviewPage() {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-circuit-accent mb-2">
+              <div className="flex items-center gap-2 text-circuit-cyan-dark mb-2">
                 <ListTree className="h-5 w-5" aria-hidden="true" />
                 <span className="font-mono text-xs uppercase tracking-wider">Step 2</span>
               </div>
@@ -90,7 +90,7 @@ export function MaterialsOverviewPage() {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center gap-2 text-circuit-accent mb-2">
+              <div className="flex items-center gap-2 text-circuit-terracotta-dark mb-2">
                 <Layers className="h-5 w-5" aria-hidden="true" />
                 <span className="font-mono text-xs uppercase tracking-wider">Step 3</span>
               </div>
@@ -132,8 +132,8 @@ export function MaterialsOverviewPage() {
         <div className="grid gap-4 md:grid-cols-2">
           <Card className="feature-card-sage p-6">
             <div className="flex items-start gap-4 mb-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-circuit-accent/20">
-                <Layers className="h-6 w-6 text-circuit-accent" aria-hidden="true" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-circuit-sage/30 bg-circuit-sage-light">
+                <Layers className="h-6 w-6 text-circuit-sage-dark" aria-hidden="true" />
               </div>
               <div className="flex-1">
                 <h3 className="font-display text-xl font-medium text-circuit-text mb-2">
@@ -156,8 +156,8 @@ export function MaterialsOverviewPage() {
 
           <Card className="feature-card-pink p-6">
             <div className="flex items-start gap-4 mb-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-circuit-light/20">
-                <FileText className="h-6 w-6 text-circuit-light" aria-hidden="true" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-circuit-pink/30 bg-circuit-pink-light">
+                <FileText className="h-6 w-6 text-circuit-pink-dark" aria-hidden="true" />
               </div>
               <div className="flex-1">
                 <h3 className="font-display text-xl font-medium text-circuit-text mb-2">
@@ -180,8 +180,8 @@ export function MaterialsOverviewPage() {
 
           <Card className="feature-card-cyan p-6">
             <div className="flex items-start gap-4 mb-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-circuit-info/20">
-                <Microscope className="h-6 w-6 text-circuit-info" aria-hidden="true" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-circuit-cyan/30 bg-circuit-cyan-light">
+                <Microscope className="h-6 w-6 text-circuit-cyan-dark" aria-hidden="true" />
               </div>
               <div className="flex-1">
                 <h3 className="font-display text-xl font-medium text-circuit-text mb-2">
@@ -202,10 +202,10 @@ export function MaterialsOverviewPage() {
             </Button>
           </Card>
 
-          <Card className="feature-card-ivory p-6">
+          <Card className="feature-card-amber p-6">
             <div className="flex items-start gap-4 mb-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-circuit-border/40">
-                <Shield className="h-6 w-6 text-circuit-text" aria-hidden="true" />
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-circuit-amber/30 bg-circuit-amber-light">
+                <Shield className="h-6 w-6 text-circuit-amber-dark" aria-hidden="true" />
               </div>
               <div className="flex-1">
                 <h3 className="font-display text-xl font-medium text-circuit-text mb-2">

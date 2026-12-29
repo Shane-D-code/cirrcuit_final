@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -12,6 +12,7 @@ import { getApiError } from '@/utils/apiError';
 
 export function StandardsCreatePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [standardId, setStandardId] = useState('');
   const [title, setTitle] = useState('');
   const [publisher, setPublisher] = useState('');
@@ -25,13 +26,18 @@ export function StandardsCreatePage() {
   const createMutation = useMutation({
     mutationFn: standardsService.createStandard,
     onSuccess: (standard) => {
-      navigate(`/standards/${standard.id}`);
+      queryClient.invalidateQueries({ queryKey: ['standards'] });
+      navigate(`/compliance/standards/${standard.id}`);
     },
   });
 
   const onSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     setApiError(null);
+    if (!standardId.trim() || !title.trim()) {
+      setApiError('Standard identifier and title are required.');
+      return;
+    }
     try {
       await createMutation.mutateAsync({
         standard_id: standardId.trim(),
@@ -44,7 +50,7 @@ export function StandardsCreatePage() {
         source_reference: sourceReference.trim() || null,
         verification_status: 'unverified',
         status: 'DRAFT',
-        is_global_reference: true,
+        is_global_reference: false,
       });
     } catch (error) {
       setApiError(getApiError(error).message);
@@ -59,7 +65,7 @@ export function StandardsCreatePage() {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => navigate('/standards')}
+            onClick={() => navigate('/compliance/standards/library')}
           >
             <ArrowLeft className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
             Back to library

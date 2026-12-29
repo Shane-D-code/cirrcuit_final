@@ -1,19 +1,30 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Factory, MapPin, Network, Share2 } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, Factory, MapPin, Network, Share2, Pencil } from 'lucide-react';
 import { knowledgeGraphService } from '@/features/knowledge-graph/api.service';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Alert } from '@/components/ui/Alert';
 import { EmptyState } from '@/components/common/EmptyState';
 import { DataTable } from '@/components/workspace/DataTable';
 import { LoadingState } from '@/components/common/LoadingState';
 import { DetailDrawer } from '@/components/workspace/DetailDrawer';
+import { getApiError } from '@/utils/apiError';
 
 export function FacilityDetailPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { facilityId } = useParams<{ facilityId: string }>();
   const [graphOpen, setGraphOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [editSector, setEditSector] = useState('');
+  const [editStatus, setEditStatus] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [graphData, setGraphData] = useState<any>(null);
 
@@ -36,6 +47,20 @@ export function FacilityDetailPage() {
   });
 
   const facility = facilityQuery.data;
+
+  const updateMutation = useMutation({
+    mutationFn: (payload: Record<string, string>) =>
+      knowledgeGraphService.updateFacility(facilityId!, payload),
+    onSuccess: () => {
+      setEditError(null);
+      setEditOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['network'] });
+      queryClient.invalidateQueries({ queryKey: ['knowledge-graph'] });
+    },
+    onError: (err) => {
+      setEditError(getApiError(err).message);
+    },
+  });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const nodes = (graphData?.nodes ?? []) as any[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -73,6 +98,20 @@ export function FacilityDetailPage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => {
+              setEditName(facility.name ?? '');
+              setEditCity(facility.city ?? '');
+              setEditSector(facility.industrial_sector ?? '');
+              setEditStatus(facility.status ?? 'ACTIVE');
+              setEditError(null);
+              setEditOpen((v) => !v);
+            }}
+            className="flex items-center gap-1.5 rounded-lg border border-circuit-border bg-circuit-card px-3 py-2 text-xs font-mono text-circuit-secondary transition-colors hover:bg-circuit-surface"
+          >
+            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            Edit facility
+          </button>
+          <button
+            onClick={() => {
               setGraphData(graphQuery.data ?? null);
               setGraphOpen(true);
             }}
@@ -84,6 +123,42 @@ export function FacilityDetailPage() {
           </button>
         </div>
       </div>
+
+      {editOpen && (
+        <Card className="p-5">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              updateMutation.mutate({
+                name: editName.trim(),
+                city: editCity.trim(),
+                industrial_sector: editSector.trim(),
+                status: editStatus.trim() || 'ACTIVE',
+              });
+            }}
+            className="space-y-3"
+          >
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-circuit-text">
+              Update facility
+            </h3>
+            {editError && <Alert variant="error" title="Update failed">{editError}</Alert>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input label="Name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+              <Input label="City" value={editCity} onChange={(e) => setEditCity(e.target.value)} />
+              <Input label="Industrial sector" value={editSector} onChange={(e) => setEditSector(e.target.value)} />
+              <Input label="Status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)} />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="submit" size="sm" isLoading={updateMutation.isPending}>
+                Save changes
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setEditOpen(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
 
       <div className="grid gap-6 md:grid-cols-12 lg:grid-cols-[4fr_8fr]">
         <div className="md:col-span-4 lg:col-span-3 space-y-6">

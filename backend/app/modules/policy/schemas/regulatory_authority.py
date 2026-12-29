@@ -7,7 +7,7 @@ unknown fields.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -72,7 +72,9 @@ class RegulatoryAuthorityBase(BaseModel):
     jurisdiction: str | None = Field(default=None, max_length=100)
     authority_type: str | None = Field(default=None, max_length=64)
     source_tier: str | None = Field(default=None, max_length=64)
-    verification_status: str = Field(default="unverified", max_length=32)
+    verification_status: Literal["unverified", "verified"] = Field(
+        default="unverified", max_length=32
+    )
     contact_metadata: dict[str, Any] = Field(default_factory=dict)
     organisation_id: UUID | None = None
 
@@ -90,7 +92,9 @@ class RegulatoryAuthorityUpdate(BaseModel):
     jurisdiction: str | None = Field(default=None, max_length=100)
     authority_type: str | None = Field(default=None, max_length=64)
     source_tier: str | None = Field(default=None, max_length=64)
-    verification_status: str | None = Field(default=None, max_length=32)
+    verification_status: Literal["unverified", "verified"] | None = Field(
+        default=None, max_length=32
+    )
     contact_metadata: dict[str, Any] | None = None
     organisation_id: UUID | None = None
 

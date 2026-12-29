@@ -100,7 +100,7 @@ export function AIRegulatoryAssistantPage() {
                       <span className="font-mono text-xs">
                         {c.clause_reference}
                       </span>
-                      <p className="text-xs text-gray-600 mt-1">
+                      <p className="text-xs text-circuit-muted mt-1">
                         {(c.clause_text ?? '').slice(0, 150)}…
                       </p>
                     </li>
@@ -113,9 +113,9 @@ export function AIRegulatoryAssistantPage() {
       )}
 
       {missing.length > 0 && (
-        <div className="p-4 border rounded-lg bg-yellow-50">
+        <div className="p-4 border rounded-lg bg-circuit-amber-light">
           <h3 className="font-medium mb-2">Missing Information</h3>
-          <ul className="text-sm text-yellow-800 space-y-1">
+          <ul className="text-sm text-circuit-amber-dark space-y-1">
             {missing.map((m, i) => (
               <li key={i}>• {m}</li>
             ))}

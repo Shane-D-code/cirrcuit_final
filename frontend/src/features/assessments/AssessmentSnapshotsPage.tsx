@@ -148,7 +148,7 @@ export function AssessmentSnapshotsPage({
                           // the assessmentId is typically passed via route param.
                         }
                       }}
-                      className="w-full rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-circuit-emerald"
+                      className="w-full rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-circuit-sage"
                       disabled
                     >
                       {assessments.map((a: { id: string; material_profile_id: string; application_id: string; overall_outcome: string | null }) => (

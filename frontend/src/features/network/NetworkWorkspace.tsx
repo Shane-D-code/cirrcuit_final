@@ -17,6 +17,7 @@ export function NetworkWorkspace() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Industrial network"
+        accent="dusty-blue"
         title="Resource flows & symbiosis"
         description={
           "Explore registered facilities, processes, materials and the potential and actual resource flows between them. Potential flows are never presented as confirmed transfers."

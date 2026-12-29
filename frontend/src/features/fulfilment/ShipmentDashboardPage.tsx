@@ -79,6 +79,7 @@ export function ShipmentDashboardPage() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Fulfilment · Shipments"
+        accent="amber"
         title="Shipment Dashboard"
         description="One order supports multiple shipments and loads. Track dispatch, transport and final buyer receipt."
       />
@@ -88,22 +89,22 @@ export function ShipmentDashboardPage() {
           <Card key={item.status} className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] uppercase tracking-[0.14em] text-circuit-faint">
+                <p className="text-[10px] uppercase tracking-[0.14em] text-circuit-muted">
                   {STATUS_LABELS[item.status]} Shipments
                 </p>
                 <h2 className="text-2xl font-bold text-circuit-text">
                   {item.count}
                 </h2>
               </div>
-              <div className="p-2 rounded bg-circuit-muted">
+              <div className="p-2 rounded-lg border border-circuit-amber/30 bg-circuit-amber-light">
                 {item.status === 'DELIVERED' ? (
-                  <Truck className="h-5 w-5 text-circuit-success" />
+                  <Truck className="h-5 w-5 text-circuit-sage-dark" />
                 ) : item.status === 'IN_TRANSIT' ? (
-                  <Clock className="h-5 w-5 text-circuit-primary" />
+                  <Clock className="h-5 w-5 text-circuit-dusty-blue-dark" />
                 ) : item.status === 'DISPATCHED' ? (
-                  <Package className="h-5 w-5 text-circuit-secondary" />
+                  <Package className="h-5 w-5 text-circuit-amber-dark" />
                 ) : (
-                  <AlertCircle className="h-5 w-5 text-circuit-faint" />
+                  <AlertCircle className="h-5 w-5 text-circuit-error" />
                 )}
               </div>
             </div>

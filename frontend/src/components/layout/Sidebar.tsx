@@ -83,6 +83,8 @@ export function Sidebar() {
       <nav aria-label="Workspaces" className="flex-1 space-y-1 overflow-y-auto px-2.5 pb-6">
         {visibleSections.map((section) => {
           const isActive = activeSection === section.key;
+          const sectionColorClass = `circuit-${section.color}`;
+          const sectionColorDarkClass = `circuit-${section.color}-dark`;
           return (
             <NavLink
               key={section.key}
@@ -93,14 +95,14 @@ export function Sidebar() {
               className={cn(
                 'group relative flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-accent',
                 isActive
-                  ? 'border-circuit-accent/60 bg-circuit-accent/10 font-medium text-circuit-accent'
+                  ? `border-${sectionColorClass}/60 bg-${sectionColorClass}/10 font-medium text-${sectionColorDarkClass}`
                   : 'border-transparent text-circuit-text/70 hover:bg-circuit-bg hover:text-circuit-primary',
                 sidebarCollapsed && 'justify-center px-2',
               )}
             >
               {isActive ? (
                 <span
-                  className="absolute left-0 top-1 bottom-1 w-[2px] bg-circuit-accent"
+                  className={`absolute left-0 top-1 bottom-1 w-[2px] bg-${sectionColorClass}`}
                   aria-hidden="true"
                 />
               ) : null}
@@ -108,7 +110,7 @@ export function Sidebar() {
                 className={cn(
                   'h-[18px] w-[18px] shrink-0 transition-colors',
                   isActive
-                    ? 'text-circuit-accent'
+                    ? `text-${sectionColorDarkClass}`
                     : 'text-circuit-secondary/60 group-hover:text-circuit-primary',
                 )}
                 aria-hidden="true"

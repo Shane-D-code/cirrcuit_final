@@ -4,7 +4,7 @@ import { cn } from '@/utils/cn';
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   className?: string;
-  variant?: 'default' | 'sage' | 'pink' | 'cyan' | 'ivory';
+  variant?: 'default' | 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta' | 'ivory';
 }
 
 export function Card({ 
@@ -18,6 +18,9 @@ export function Card({
     sage: 'feature-card-sage',
     pink: 'feature-card-pink',
     cyan: 'feature-card-cyan',
+    amber: 'feature-card-amber',
+    'dusty-blue': 'feature-card-dusty-blue',
+    terracotta: 'feature-card-terracotta',
     ivory: 'feature-card-ivory',
   };
 

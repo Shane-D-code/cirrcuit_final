@@ -159,15 +159,15 @@ export function MaterialAliasManager({
           <div className="max-w-3xl">
             <div className="flex items-center gap-2.5">
               <span
-                className="h-1.5 w-1.5 rounded-full bg-circuit-lime shadow-[0_0_10px_rgba(163,230,53,0.7)]"
+                className="h-1.5 w-1.5 rounded-full bg-circuit-sage shadow-[0_0_10px_rgba(106,134,62,0.7)]"
                 aria-hidden="true"
               />
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-lime">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-sage-dark">
                 Material aliases
               </p>
             </div>
             <h2 className="mt-3 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-circuit-text sm:text-3xl">
-              <Microscope className="h-6 w-6 text-circuit-lime" aria-hidden="true" />
+              <Microscope className="h-6 w-6 text-circuit-sage-dark" aria-hidden="true" />
               Material Alias Manager
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-circuit-muted">
@@ -326,7 +326,7 @@ export function MaterialAliasManager({
           {showCreateForm && canWrite && (
             <Card className="mt-3 border-circuit-amber/30 bg-circuit-amber/[0.04]">
               <div className="px-4 py-3 border-b border-circuit-amber/60">
-                <h4 className="text-xs font-semibold text-amber-100">
+                <h4 className="text-xs font-semibold text-circuit-amber-dark">
                   Add material alias
                 </h4>
               </div>

@@ -68,6 +68,13 @@ vi.mock('@/services/ingestion.service', () => ({
     deleteDocument: vi.fn(),
     listDocumentJobs: vi.fn(),
     listDocumentEvents: vi.fn(),
+    getExtraction: vi.fn(),
+    getJobStages: vi.fn(),
+    getQualityFindings: vi.fn(),
+    startExtraction: vi.fn(),
+    retryJob: vi.fn(),
+    cancelJob: vi.fn(),
+    reprocessDocument: vi.fn(),
   },
 }));
 
@@ -85,6 +92,9 @@ describe('ResourcesPage', () => {
     vi.mocked(ingestionService.downloadDocument).mockResolvedValue(
       new Blob([], { type: 'application/pdf' })
     );
+    vi.mocked(ingestionService.getJobStages).mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(ingestionService.getQualityFindings).mockResolvedValue({ items: [], total: 0 });
+    vi.mocked(ingestionService.getExtraction).mockRejectedValue(new Error('No extraction yet'));
   });
 
   afterEach(() => {

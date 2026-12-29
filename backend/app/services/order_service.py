@@ -367,7 +367,7 @@ class OrderService:
         if to_status_enum == OrderStatus.CANCELLED:
             self._notify_order_cancelled(order, actor_user)
 
-        self._session.flush()
+        self._session.commit()
         self._session.refresh(order)
         return order
 

@@ -173,7 +173,7 @@ export function SettingsPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <UserRound className="h-4 w-4 text-circuit-emerald" aria-hidden="true" />
+                  <UserRound className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
                   <h3 className="text-base font-semibold text-circuit-text">Your profile</h3>
                 </div>
                 <p className="mt-1 text-xs text-circuit-muted">
@@ -227,7 +227,7 @@ export function SettingsPage() {
 
           <Card className="p-5 sm:p-6">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-circuit-emerald" aria-hidden="true" />
+              <ShieldCheck className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
               <h3 className="text-base font-semibold text-circuit-text">Session</h3>
             </div>
             <p className="mt-1 text-xs text-circuit-muted">
@@ -264,7 +264,7 @@ export function SettingsPage() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-circuit-emerald" aria-hidden="true" />
+                <Building2 className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
                 <h3 className="text-base font-semibold text-circuit-text">Organisation</h3>
               </div>
               <p className="mt-1 text-xs text-circuit-muted">

@@ -1,6 +1,5 @@
 import { Outlet } from 'react-router-dom';
 import { Header } from '@/components/layout/Header';
-import { Sidebar } from '@/components/layout/Sidebar';
 
 /**
  * CIRCUIT geometric editorial-industrial mark.
@@ -31,14 +30,11 @@ export function AppShell() {
     <div className="min-h-screen bg-circuit-bg text-circuit-text">
       <div className="flex min-h-screen flex-col">
         <Header />
-        <div className="flex-1 min-w-0 relative">
-          <Sidebar />
-          <main className="flex-1 min-w-0">
-            <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8 lg:pl-20">
-              <Outlet />
-            </div>
-          </main>
-        </div>
+        <main className="flex-1 min-w-0">
+          <div className="mx-auto w-full max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+            <Outlet />
+          </div>
+        </main>
         <footer className="shrink-0 bg-circuit-deep text-circuit-surface px-4 py-8 sm:px-6 lg:px-8 border-t border-circuit-border">
           <div className="mx-auto max-w-[1440px]">
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 mb-6">

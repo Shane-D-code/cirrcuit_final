@@ -33,7 +33,7 @@ export function CircularResourceCycle(props: SVGProps<SVGSVGElement>) {
       <circle cx="260" cy="260" r="196" strokeWidth="0.5" opacity="0.3" />
 
       {/* Directional arrows on the ring (4 points) */}
-      <g marker-end="url(#cycleArrow)" strokeWidth="1.4">
+      <g markerEnd="url(#cycleArrow)" strokeWidth="1.4">
         <path d="M 260 60 Q 300 60 340 98" />
         <path d="M 460 260 Q 460 300 422 340" />
         <path d="M 260 460 Q 220 460 180 422" />
@@ -46,7 +46,7 @@ export function CircularResourceCycle(props: SVGProps<SVGSVGElement>) {
         <circle cx="260" cy="62" r="11" />
         <path d="M 254 56 L 266 56 L 260 68" />
         <path d="M 260 56 L 260 44" />
-        <text x="260" y="86" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letter-spacing="0.08em">
+        <text x="260" y="86" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letterSpacing="0.08em">
           RECOVER
         </text>
 
@@ -54,7 +54,7 @@ export function CircularResourceCycle(props: SVGProps<SVGSVGElement>) {
         <circle cx="462" cy="260" r="11" />
         <path d="M 456 254 L 468 254 L 456 266" />
         <path d="M 462 260 L 474 260" />
-        <text x="478" y="264" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letter-spacing="0.08em">
+        <text x="478" y="264" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letterSpacing="0.08em">
           PROCESS
         </text>
 
@@ -62,7 +62,7 @@ export function CircularResourceCycle(props: SVGProps<SVGSVGElement>) {
         <circle cx="260" cy="458" r="11" />
         <path d="M 254 464 L 266 464 L 260 452" />
         <path d="M 260 464 L 260 476" />
-        <text x="260" y="482" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letter-spacing="0.08em">
+        <text x="260" y="482" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letterSpacing="0.08em">
           USE
         </text>
 
@@ -70,7 +70,7 @@ export function CircularResourceCycle(props: SVGProps<SVGSVGElement>) {
         <circle cx="58" cy="260" r="11" />
         <path d="M 64 254 L 52 254 L 64 266" />
         <path d="M 58 260 L 46 260" />
-        <text x="42" y="264" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letter-spacing="0.08em">
+        <text x="42" y="264" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letterSpacing="0.08em">
           RETURN
         </text>
       </g>
@@ -94,7 +94,7 @@ export function CircularResourceCycle(props: SVGProps<SVGSVGElement>) {
       {/* Centre - material drop */}
       <circle cx="260" cy="260" r="4" fill="currentColor" />
       <circle cx="260" cy="260" r="10" strokeWidth="0.7" opacity="0.4" />
-      <text x="260" y="270" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letter-spacing="0.1em">
+      <text x="260" y="270" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="600" fill="currentColor" letterSpacing="0.1em">
         MATERIAL
       </text>
     </svg>

@@ -82,7 +82,7 @@ function StatTile({
       className={cn(
         'min-w-0 rounded-lg border px-3.5 py-3',
         accent
-          ? 'border-circuit-emerald/35 bg-circuit-emerald/[0.06]'
+          ? 'border-circuit-sage/35 bg-circuit-sage-light'
           : 'border-circuit-border bg-circuit-void/30',
       )}
     >
@@ -448,7 +448,7 @@ export function VariabilityAnalysis({ profileId }: VariabilityAnalysisProps) {
                   {Object.keys(stats.percentiles ?? {}).length > 0 ? (
                     <div className="rounded-lg border border-circuit-border bg-circuit-void/25 p-3.5">
                       <div className="flex items-center gap-2">
-                        <Sigma className="h-4 w-4 text-circuit-lime" aria-hidden="true" />
+                        <Sigma className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
                         <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-circuit-muted">
                           Percentile distribution
                         </h3>
@@ -620,7 +620,7 @@ export function VariabilityAnalysis({ profileId }: VariabilityAnalysisProps) {
                     <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-faint">
                       Completeness score
                     </p>
-                    <p className="mt-1 font-mono text-2xl font-semibold text-circuit-lime">
+                    <p className="mt-1 font-mono text-2xl font-semibold text-circuit-sage-dark">
                       {completeness.completeness_score}
                       <span className="ml-1 text-sm font-normal text-circuit-muted">
                         / {completeness.max_score}
@@ -640,7 +640,7 @@ export function VariabilityAnalysis({ profileId }: VariabilityAnalysisProps) {
                   aria-valuenow={completenessPercent}
                 >
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-circuit-emerald to-circuit-lime transition-[width]"
+                    className="h-full rounded-full bg-gradient-to-r from-circuit-sage to-circuit-amber transition-[width]"
                     style={{ width: `${completenessPercent}%` }}
                   />
                 </div>
@@ -688,13 +688,13 @@ export function VariabilityAnalysis({ profileId }: VariabilityAnalysisProps) {
                         className={cn(
                           'flex items-center gap-2 rounded-lg border px-3 py-2 text-xs',
                           satisfied
-                            ? 'border-circuit-emerald/30 bg-circuit-emerald/[0.06] text-emerald-100'
+                            ? 'border-circuit-sage/30 bg-circuit-sage-light text-circuit-sage-dark'
                             : 'border-circuit-border bg-circuit-void/25 text-circuit-muted',
                         )}
                       >
                         {satisfied ? (
                           <CheckCircle2
-                            className="h-4 w-4 shrink-0 text-circuit-emerald"
+                            className="h-4 w-4 shrink-0 text-circuit-sage-dark"
                             aria-hidden="true"
                           />
                         ) : (

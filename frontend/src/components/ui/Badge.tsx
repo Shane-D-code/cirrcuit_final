@@ -6,12 +6,14 @@ export type BadgeVariant =
   | 'sage' 
   | 'pink' 
   | 'cyan' 
+  | 'amber' 
+  | 'dusty-blue'
+  | 'terracotta'
   | 'success' 
   | 'warning' 
   | 'error'
   | 'emerald'
   | 'green'
-  | 'amber'
   | 'lime'
   | 'danger'
   | 'indigo'
@@ -29,15 +31,17 @@ const VARIANT_CLASSES: Record<BadgeVariant, string> = {
   sage: 'badge-sage',
   pink: 'badge-pink',
   cyan: 'badge-cyan',
+  amber: 'badge-amber',
+  'dusty-blue': 'badge-dusty-blue',
+  terracotta: 'badge-terracotta',
   success: 'badge-success',
   emerald: 'badge-success',
   green: 'badge-success',
-  lime: 'badge-sage',
+  lime: 'badge-success',
   warning: 'badge-warning',
-  amber: 'badge-warning',
   error: 'badge-error',
   danger: 'badge-error',
-  indigo: 'badge-cyan',
+  indigo: 'badge-info',
   muted: 'badge-neutral',
 };
 

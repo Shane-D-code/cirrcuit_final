@@ -247,7 +247,7 @@ export function DocumentUploadZone({
       <div className="pointer-events-none absolute inset-0 surface-grid opacity-40" />
       <div className="relative space-y-4 p-4">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-circuit-border-strong bg-circuit-surface text-circuit-primary">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-circuit-border bg-circuit-surface text-circuit-primary">
             <CloudUpload className="h-5 w-5" aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -261,22 +261,22 @@ export function DocumentUploadZone({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {INFO_CARDS.map(({ icon: Icon, title, description }) => (
             <div
               key={title}
-              className="min-w-0 rounded-lg border border-circuit-border/70 bg-circuit-surface/60 p-3"
+              className="min-w-0 rounded-lg border border-circuit-border/70 bg-circuit-surface/60 p-2 sm:p-3"
             >
               <div className="flex items-start gap-1.5">
                 <Icon
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-circuit-primary"
+                  className="mt-0.5 h-3 w-3 shrink-0 text-circuit-primary"
                   aria-hidden="true"
                 />
-                <p className="min-w-0 break-words text-[11px] font-semibold uppercase leading-snug tracking-wide text-circuit-text">
+                <p className="min-w-0 break-words text-[10px] sm:text-[11px] font-semibold uppercase leading-snug tracking-wide text-circuit-text">
                   {title}
                 </p>
               </div>
-              <p className="mt-1.5 break-words text-xs leading-relaxed text-circuit-secondary">
+              <p className="mt-1 sm:mt-1.5 break-words text-xs sm:text-[11px] leading-relaxed text-circuit-secondary">
                 {description}
               </p>
             </div>
@@ -296,8 +296,8 @@ export function DocumentUploadZone({
             px-4 py-5 text-center
             ${
               isDragActive
-                ? 'border-circuit-emerald bg-circuit-emerald/[0.08]'
-                : 'border-circuit-border-strong/80 bg-circuit-surface/50 hover:border-circuit-emerald/60'
+                ? 'border-circuit-sage bg-circuit-sage-light'
+                : 'border-circuit-border/80 bg-circuit-surface/50 hover:border-circuit-sage/30'
             }
           `}
         >
@@ -309,23 +309,21 @@ export function DocumentUploadZone({
           <p className="mt-0.5 text-xs text-circuit-secondary">
             or choose files from your computer
           </p>
+          <input
+            id="file-picker"
+            type="file"
+            accept={UPLOAD_ACCEPT}
+            multiple
+            onChange={handleFileInput}
+            className="sr-only"
+            aria-label="Choose files"
+          />
           <label
             htmlFor="file-picker"
-            className="mt-3 inline-flex cursor-pointer rounded-md focus-within:ring-2 focus-within:ring-circuit-primary/40 focus-within:ring-offset-2 focus-within:ring-offset-circuit-card"
+            className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-circuit-border bg-circuit-surface px-3 py-1.5 text-xs font-medium text-circuit-text shadow-sm transition-colors hover:bg-circuit-surface-hover focus-within:ring-2 focus-within:ring-circuit-primary/40 focus-within:ring-offset-2 focus-within:ring-offset-circuit-card"
           >
-            <input
-              id="file-picker"
-              type="file"
-              accept={UPLOAD_ACCEPT}
-              multiple
-              onChange={handleFileInput}
-              className="sr-only"
-              aria-label="Choose files"
-            />
-            <Button variant="secondary" size="sm">
-              <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
-              Choose files
-            </Button>
+            <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
+            Choose files
           </label>
           <p className="mt-2 text-[11px] text-circuit-secondary">
             Up to {MAX_FILES} files per batch.
@@ -414,7 +412,7 @@ export function DocumentUploadZone({
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       {item.status === 'uploading' ? (
                         <span
-                          className="h-4 w-4 shrink-0 border-2 border-circuit-emerald border-t-transparent rounded-full animate-spin"
+                          className="h-4 w-4 shrink-0 border-2 border-circuit-sage border-t-transparent rounded-full animate-spin"
                           aria-hidden="true"
                         />
                       ) : item.status === 'completed' ? (
@@ -445,7 +443,7 @@ export function DocumentUploadZone({
                     <div className="mt-1 flex w-full items-center gap-2">
                       <div className="flex-1 h-1.5 rounded-full border border-circuit-border/40 bg-circuit-surface">
                         <div
-                          className="h-full rounded-full bg-circuit-emerald"
+                          className="h-full rounded-full bg-circuit-sage"
                           style={{ width: `${item.progress}%` }}
                         />
                       </div>
@@ -460,13 +458,18 @@ export function DocumentUploadZone({
                     </Alert>
                   )}
                   {item.status === 'completed' && item.response && (
-                    <div className="mt-2 flex items-start gap-2 text-xs text-circuit-success">
-                      <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span className="min-w-0 break-words">
-                        Registered as {item.response.filename} (checksum:{' '}
-                        {item.response.checksum.slice(0, 12)}…)
-                      </span>
-                    </div>
+                    <>
+                      <div className="mt-2 flex items-start gap-2 text-xs text-circuit-success">
+                        <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 break-words">
+                          Registered as {item.response.filename} (checksum:{' '}
+                          {item.response.checksum.slice(0, 12)}…)
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs text-circuit-secondary">
+                        Processing status: {item.response.processing_status}
+                      </div>
+                    </>
                   )}
                 </li>
               ))}

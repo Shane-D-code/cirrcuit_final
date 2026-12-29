@@ -18,6 +18,7 @@ export function IntelligenceWorkspace() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Phase 9 Intelligence"
+        accent="cyan"
         title="Intelligence"
         description={
           "Unified ML intelligence workspace. Material quality, supply-demand forecasting, resource recovery, predictive exchange, and model governance. Intelligence is integrated contextually into material, exchange, and transaction workflows — not isolated in a separate dashboard."

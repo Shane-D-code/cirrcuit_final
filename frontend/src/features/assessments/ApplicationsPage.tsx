@@ -51,7 +51,7 @@ export function ApplicationsPage() {
             label: 'Code',
             sortable: true,
             render: (_v, row) => (
-              <span className="font-mono text-xs font-medium text-coastal-teal">
+              <span className="font-mono text-xs font-medium text-circuit-cyan-dark">
                 {row.application_code}
               </span>
             ),
@@ -62,7 +62,7 @@ export function ApplicationsPage() {
             key: 'scope',
             label: 'Scope',
             render: (_v, row) => (
-              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-coastal-muted">
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-muted">
                 {row.scope}
               </span>
             ),

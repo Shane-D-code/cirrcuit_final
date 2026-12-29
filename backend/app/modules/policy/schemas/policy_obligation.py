@@ -8,7 +8,7 @@ from the client; it is always derived from ``current_user.organisation_id``.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -33,7 +33,9 @@ class PolicyObligationBase(BaseModel):
     obligation_id: str = Field(min_length=1, max_length=64)
     title: str = Field(min_length=1, max_length=255)
     description: str | None = None
-    obligation_category: str = Field(min_length=1, max_length=64)
+    obligation_category: Literal["STORAGE", "DISPOSAL", "TRANSPORT", "REPORTING", "PERMIT", "MONITORING", "RECORD_KEEPING", "TRAINING", "OTHER"] = Field(
+        min_length=1, max_length=64
+    )
     source_clause_id: UUID | None = None
     source_document_id: UUID | None = None
     source_document_version_id: UUID | None = None
@@ -49,9 +51,15 @@ class PolicyObligationBase(BaseModel):
     effective_date: date | None = None
     expiry_date: date | None = None
     supersedes_obligation_id: UUID | None = None
-    severity_classification: str = Field(default="MEDIUM", max_length=32)
-    verification_state: str = Field(default="unverified", max_length=32)
-    approval_state: str = Field(default="DRAFT", max_length=32)
+    severity_classification: Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"] = Field(
+        default="MEDIUM", max_length=32
+    )
+    verification_state: Literal["unverified", "verified"] = Field(
+        default="unverified", max_length=32
+    )
+    approval_state: Literal["DRAFT", "EXTRACTION_PENDING", "UNDER_REVIEW", "APPROVED", "ACTIVE", "SUPERSEDED", "WITHDRAWN", "REJECTED", "EXPIRED"] = Field(
+        default="DRAFT", max_length=32
+    )
     version: int = Field(default=1, ge=1)
     organisation_id: UUID | None = None
 
@@ -67,7 +75,9 @@ class PolicyObligationUpdate(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=255)
     description: str | None = None
-    obligation_category: str | None = Field(default=None, min_length=1, max_length=64)
+    obligation_category: Literal["STORAGE", "DISPOSAL", "TRANSPORT", "REPORTING", "PERMIT", "MONITORING", "RECORD_KEEPING", "TRAINING", "OTHER"] | None = Field(
+        default=None, min_length=1, max_length=64
+    )
     source_clause_id: UUID | None = None
     source_document_id: UUID | None = None
     source_document_version_id: UUID | None = None
@@ -83,9 +93,15 @@ class PolicyObligationUpdate(BaseModel):
     effective_date: date | None = None
     expiry_date: date | None = None
     supersedes_obligation_id: UUID | None = None
-    severity_classification: str | None = Field(default=None, max_length=32)
-    verification_state: str | None = Field(default=None, max_length=32)
-    approval_state: str | None = Field(default=None, max_length=32)
+    severity_classification: Literal["CRITICAL", "HIGH", "MEDIUM", "LOW"] | None = Field(
+        default=None, max_length=32
+    )
+    verification_state: Literal["unverified", "verified"] | None = Field(
+        default=None, max_length=32
+    )
+    approval_state: Literal["DRAFT", "EXTRACTION_PENDING", "UNDER_REVIEW", "APPROVED", "ACTIVE", "SUPERSEDED", "WITHDRAWN", "REJECTED", "EXPIRED"] | None = Field(
+        default=None, max_length=32
+    )
     version: int | None = Field(default=None, ge=1)
 
 

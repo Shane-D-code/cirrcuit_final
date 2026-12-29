@@ -43,6 +43,8 @@ class LoggingEventPublisher:
         self._logger = logging.getLogger(logger_name)
 
     def publish(self, event: OutboxEvent) -> None:
+        from app.core.realtime import publish_to_redis
+
         self._logger.info(
             "outbox_event_published",
             extra={
@@ -52,6 +54,21 @@ class LoggingEventPublisher:
                 "aggregate_id": str(event.aggregate_id),
                 "event_type": event.event_type,
                 "organisation_id": str(event.organisation_id),
+            },
+        )
+        publish_to_redis(
+            event.organisation_id,
+            {
+                "event_id": str(event.id),
+                "event_type": event.event_type,
+                "event_version": "1.0",
+                "tenant_id": str(event.organisation_id),
+                "aggregate_type": event.aggregate_type,
+                "aggregate_id": str(event.aggregate_id),
+                "payload": event.event_payload,
+                "occurred_at": (
+                    event.updated_at.isoformat() if event.updated_at else None
+                ),
             },
         )
 

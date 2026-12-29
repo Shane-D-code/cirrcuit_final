@@ -21,6 +21,7 @@ export function TransactionsWorkspace() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Transactions & Logistics"
+        accent="amber"
         title="Transactions"
         description={
           "Request quotations, negotiate structured offers, track orders and shipments, manage chain of custody, confirm delivery, and resolve disputes. Order, quote and shipment information is available contextually from detail pages."

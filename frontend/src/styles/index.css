@@ -121,6 +121,18 @@
     background-color: var(--cyan);
   }
 
+  .section-rule-amber {
+    background-color: var(--amber);
+  }
+
+  .section-rule-dusty-blue {
+    background-color: var(--dusty-blue);
+  }
+
+  .section-rule-terracotta {
+    background-color: var(--terracotta);
+  }
+
   /* Technical Values - Monospace */
   .tech-value,
   .mono-value {
@@ -272,6 +284,21 @@
   .section-rule-cyan {
     @apply block h-[1px] w-12;
     background-color: #A9DDE0;
+  }
+
+  .section-rule-amber {
+    @apply block h-[1px] w-12;
+    background-color: var(--amber);
+  }
+
+  .section-rule-dusty-blue {
+    @apply block h-[1px] w-12;
+    background-color: var(--dusty-blue);
+  }
+
+  .section-rule-terracotta {
+    @apply block h-[1px] w-12;
+    background-color: var(--terracotta);
   }
 
   .tech-value, .mono-value {
@@ -439,46 +466,73 @@
   }
 
   .badge-neutral {
-    @apply badge-base border-circuit-border bg-circuit-surface text-circuit-secondary;
+    @apply badge-base;
+    border-color: var(--border);
+    background-color: var(--paper-warm);
+    color: var(--muted);
   }
 
   .badge-sage {
-    @apply badge-base text-circuit-accent;
-    border-color: rgba(184, 206, 145, 0.4);
-    background-color: rgba(184, 206, 145, 0.1);
+    @apply badge-base;
+    border-color: rgba(185, 213, 143, 0.4);
+    background-color: rgba(185, 213, 143, 0.1);
+    color: var(--sage-dark);
   }
 
   .badge-pink {
     @apply badge-base;
-    color: #d14985;
-    border-color: rgba(242, 175, 196, 0.4);
-    background-color: rgba(242, 175, 196, 0.1);
+    border-color: rgba(242, 182, 201, 0.4);
+    background-color: rgba(242, 182, 201, 0.1);
+    color: var(--pink-dark);
   }
 
   .badge-cyan {
     @apply badge-base;
-    color: #5FA9B0;
     border-color: rgba(169, 221, 224, 0.4);
     background-color: rgba(169, 221, 224, 0.1);
+    color: var(--cyan-dark);
+  }
+
+  .badge-amber {
+    @apply badge-base;
+    border-color: rgba(242, 212, 154, 0.4);
+    background-color: rgba(242, 212, 154, 0.1);
+    color: var(--amber-dark);
+  }
+
+  .badge-dusty-blue {
+    @apply badge-base;
+    border-color: rgba(184, 201, 232, 0.4);
+    background-color: rgba(184, 201, 232, 0.1);
+    color: var(--dusty-blue-dark);
+  }
+
+  .badge-terracotta {
+    @apply badge-base;
+    border-color: rgba(230, 180, 155, 0.4);
+    background-color: rgba(230, 180, 155, 0.1);
+    color: var(--terracotta-dark);
   }
 
   .badge-success {
-    @apply badge-base text-circuit-moss;
-    border-color: rgba(100, 123, 81, 0.4);
-    background-color: rgba(100, 123, 81, 0.1);
+    @apply badge-base;
+    border-color: rgba(106, 134, 62, 0.4);
+    background-color: rgba(106, 134, 62, 0.1);
+    color: var(--success);
   }
 
   .badge-warning {
     @apply badge-base;
-    color: #A77A37;
-    border-color: rgba(167, 122, 55, 0.4);
-    background-color: rgba(167, 122, 55, 0.1);
+    border-color: rgba(138, 98, 40, 0.4);
+    background-color: rgba(138, 98, 40, 0.1);
+    color: var(--warning);
   }
 
   .badge-error {
-    @apply badge-base text-circuit-error;
-    border-color: rgba(182, 91, 91, 0.4);
-    background-color: rgba(182, 91, 91, 0.1);
+    @apply badge-base;
+    border-color: rgba(169, 78, 78, 0.4);
+    background-color: rgba(169, 78, 78, 0.1);
+    color: var(--error);
   }
 
   /* ============================================================
@@ -520,6 +574,30 @@
   }
   .feature-card-cyan:hover {
     border-color: var(--info);
+  }
+
+  .feature-card-amber {
+    background-color: var(--amber-lighter);
+    border-color: var(--amber);
+  }
+  .feature-card-amber:hover {
+    border-color: var(--amber-dark);
+  }
+
+  .feature-card-dusty-blue {
+    background-color: var(--dusty-blue-lighter);
+    border-color: var(--dusty-blue);
+  }
+  .feature-card-dusty-blue:hover {
+    border-color: var(--dusty-blue-dark);
+  }
+
+  .feature-card-terracotta {
+    background-color: var(--terracotta-lighter);
+    border-color: var(--terracotta);
+  }
+  .feature-card-terracotta:hover {
+    border-color: var(--terracotta-dark);
   }
 
   .feature-card-ivory {

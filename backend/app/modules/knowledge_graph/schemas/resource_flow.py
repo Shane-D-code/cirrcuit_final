@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,13 +25,17 @@ class ResourceFlowBase(BaseModel):
     destination_application_id: UUID | None = None
     material_profile_id: UUID | None = None
     batch_reference: str | None = Field(default=None, max_length=128)
-    flow_type: str
+    flow_type: Literal["MATERIAL_INPUT", "PRODUCT_OUTPUT", "WASTE_OUTPUT", "BYPRODUCT_OUTPUT", "RECOVERED_RESOURCE", "POTENTIAL_RESOURCE_FLOW", "ACTUAL_RESOURCE_TRANSFER"]
     quantity: float | None = None
     quantity_unit: str | None = Field(default=None, max_length=64)
     reporting_period: str | None = Field(default=None, max_length=64)
-    flow_status: str = Field(default=ResourceFlowStatus.PROPOSED, max_length=32)
+    flow_status: Literal["PROPOSED", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED", "RETIRED"] = Field(
+        default=ResourceFlowStatus.PROPOSED, max_length=32
+    )
     evidence_reference: str | None = Field(default=None, max_length=255)
-    verification_status: str = Field(default="UNVERIFIED", max_length=32)
+    verification_status: Literal["UNVERIFIED", "VERIFIED"] = Field(
+        default="UNVERIFIED", max_length=32
+    )
 
 
 class ResourceFlowCreate(ResourceFlowBase):
@@ -43,8 +48,12 @@ class ResourceFlowUpdate(BaseModel):
     quantity: float | None = None
     quantity_unit: str | None = Field(default=None, max_length=64)
     reporting_period: str | None = Field(default=None, max_length=64)
-    flow_status: str | None = Field(default=None, max_length=32)
-    verification_status: str | None = Field(default=None, max_length=32)
+    flow_status: Literal["PROPOSED", "UNDER_REVIEW", "VERIFIED", "REJECTED", "EXPIRED", "RETIRED"] | None = Field(
+        default=None, max_length=32
+    )
+    verification_status: Literal["UNVERIFIED", "VERIFIED"] | None = Field(
+        default=None, max_length=32
+    )
     evidence_reference: str | None = Field(default=None, max_length=255)
 
 

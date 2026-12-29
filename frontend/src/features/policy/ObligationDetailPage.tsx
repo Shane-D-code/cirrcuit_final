@@ -34,15 +34,15 @@ export function ObligationDetailPage() {
   }
 
   const STATUS_CLASSES: Record<string, string> = {
-    DRAFT: 'bg-gray-100 text-gray-800',
-    EXTRACTION_PENDING: 'bg-blue-100 text-blue-800',
-    UNDER_REVIEW: 'bg-yellow-100 text-yellow-800',
-    APPROVED: 'bg-green-100 text-green-800',
-    ACTIVE: 'bg-emerald-100 text-emerald-800',
-    SUPERSEDED: 'bg-purple-100 text-purple-800',
-    WITHDRAWN: 'bg-red-100 text-red-800',
-    EXPIRED: 'bg-orange-100 text-orange-800',
-    REJECTED: 'bg-red-100 text-red-800',
+    DRAFT: 'bg-circuit-surface text-circuit-muted',
+    EXTRACTION_PENDING: 'bg-circuit-dusty-blue-light text-circuit-dusty-blue-dark',
+    UNDER_REVIEW: 'bg-circuit-amber-light text-circuit-amber-dark',
+    APPROVED: 'bg-circuit-sage-light text-circuit-sage-dark',
+    ACTIVE: 'bg-circuit-sage-light text-circuit-sage-dark',
+    SUPERSEDED: 'bg-circuit-surface text-circuit-muted',
+    WITHDRAWN: 'bg-circuit-error-light text-circuit-error',
+    EXPIRED: 'bg-circuit-amber-light text-circuit-amber-dark',
+    REJECTED: 'bg-circuit-error-light text-circuit-error',
   };
 
   return (

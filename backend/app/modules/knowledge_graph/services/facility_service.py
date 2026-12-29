@@ -104,6 +104,17 @@ class FacilityService:
                 )
                 self._session.flush()
 
+        from app.core.realtime import emit_outbox_and_realtime
+
+        emit_outbox_and_realtime(
+            self._session,
+            organisation_id=organisation_id,
+            event_type="facility.created",
+            aggregate_type="facility",
+            aggregate_id=facility.id,
+            payload={"facility_id": str(facility.id), "name": facility.name},
+        )
+        self._session.commit()
         return facility
 
     def get_facility(self, facility_id: UUID, organisation_id: UUID) -> Facility:
@@ -181,12 +192,27 @@ class FacilityService:
                 if description is not None:
                     node.description = description
                 node.updated_at = datetime.now(UTC)
+            from app.core.realtime import emit_outbox_and_realtime
+
+            emit_outbox_and_realtime(
+                self._session,
+                organisation_id=organisation_id,
+                event_type="facility.updated",
+                aggregate_type="facility",
+                aggregate_id=facility.id,
+                payload={
+                    "facility_id": str(facility.id),
+                    "changed_fields": changed_fields,
+                },
+            )
+            self._session.commit()
 
         return facility
 
     def delete_facility(self, *, facility_id: UUID, organisation_id: UUID) -> None:
         facility = self.get_facility(facility_id, organisation_id)
         self._facilities.delete(facility)
+        self._session.commit()
 
     def set_verification(
         self,
@@ -199,7 +225,17 @@ class FacilityService:
         facility = self.get_facility(facility_id, organisation_id)
         facility.verification_status = verification_status
         facility.updated_at = datetime.now(UTC)
-        self._session.flush()
+        from app.core.realtime import emit_outbox_and_realtime
+
+        emit_outbox_and_realtime(
+            self._session,
+            organisation_id=organisation_id,
+            event_type="facility.created",
+            aggregate_type="facility",
+            aggregate_id=facility.id,
+            payload={"facility_id": str(facility.id), "name": facility.name},
+        )
+        self._session.commit()
         return facility
 
 

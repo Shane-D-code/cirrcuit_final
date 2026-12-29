@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -23,14 +23,21 @@ class PolicyDocumentBase(BaseModel):
     document_id: str = Field(min_length=1, max_length=128)
     title: str = Field(min_length=1, max_length=512)
     issuing_authority_id: UUID | None = None
-    document_type: str = Field(min_length=1, max_length=64)
+    document_type: Literal[
+        "ACT", "RULE", "GAZETTE_NOTIFICATION", "AMENDMENT",
+        "GOVERNMENT_ORDER", "DIRECTION", "CIRCULAR", "REGULATORY_GUIDELINE",
+        "TECHNICAL_STANDARD", "DRAFT_NOTIFICATION", "CONSENT_PERMIT_REQUIREMENT",
+        "OFFICIAL_ADMINISTRATIVE_PUBLICATION",
+    ] = Field(min_length=1, max_length=64)
     jurisdiction: str | None = Field(default=None, max_length=100)
     publication_date: date | None = None
     effective_date: date | None = None
     source_url: str | None = None
     sha256_checksum: str | None = Field(default=None, max_length=64)
     storage_key: str | None = Field(default=None, max_length=512)
-    verification_status: str = Field(default="unverified", max_length=32)
+    verification_status: Literal["unverified", "verified"] = Field(
+        default="unverified", max_length=32
+    )
     review_status: str = Field(default="pending", max_length=32)
     supersedes_document_id: UUID | None = None
     organisation_id: UUID | None = None
@@ -47,14 +54,21 @@ class PolicyDocumentUpdate(BaseModel):
 
     title: str | None = Field(default=None, min_length=1, max_length=512)
     issuing_authority_id: UUID | None = None
-    document_type: str | None = Field(default=None, min_length=1, max_length=64)
+    document_type: Literal[
+        "ACT", "RULE", "GAZETTE_NOTIFICATION", "AMENDMENT",
+        "GOVERNMENT_ORDER", "DIRECTION", "CIRCULAR", "REGULATORY_GUIDELINE",
+        "TECHNICAL_STANDARD", "DRAFT_NOTIFICATION", "CONSENT_PERMIT_REQUIREMENT",
+        "OFFICIAL_ADMINISTRATIVE_PUBLICATION",
+    ] | None = Field(default=None, min_length=1, max_length=64)
     jurisdiction: str | None = Field(default=None, max_length=100)
     publication_date: date | None = None
     effective_date: date | None = None
     source_url: str | None = None
     sha256_checksum: str | None = Field(default=None, max_length=64)
     storage_key: str | None = Field(default=None, max_length=512)
-    verification_status: str | None = Field(default=None, max_length=32)
+    verification_status: Literal["unverified", "verified"] | None = Field(
+        default=None, max_length=32
+    )
     review_status: str | None = Field(default=None, max_length=32)
     supersedes_document_id: UUID | None = None
 

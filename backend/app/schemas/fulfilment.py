@@ -16,6 +16,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.models.fulfilment.enums import VehicleType
+
 # ---------------------------------------------------------------------------
 # Shared helpers
 # ---------------------------------------------------------------------------
@@ -199,7 +201,7 @@ class VehicleCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     vehicle_identifier: str = Field(min_length=1, max_length=50)
-    vehicle_type: str
+    vehicle_type: VehicleType
     capacity_weight_tonnes: float = Field(default=0, ge=0)
     capacity_volume_cubic_meters: float = Field(default=0, ge=0)
     driver_name: str | None = Field(default=None, max_length=160)

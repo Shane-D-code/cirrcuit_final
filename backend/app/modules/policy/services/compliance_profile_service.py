@@ -47,6 +47,22 @@ class ComplianceProfileService:
                 "You do not have permission to modify compliance profiles.",
             )
 
+    _UUID_LIST_FIELDS = frozenset(
+        {
+            "industrial_activity_ids",
+            "material_category_ids",
+            "intended_application_ids",
+            "applicable_obligation_ids",
+        }
+    )
+
+    @classmethod
+    def _json_value(cls, field: str, value: Any) -> Any:
+        """JSONB columns store UUID lists as strings, not raw UUID objects."""
+        if field in cls._UUID_LIST_FIELDS and value is not None:
+            return [str(item) for item in value]
+        return value
+
     # ---- Organisation profiles ----
 
     def create_org_profile(
@@ -79,10 +95,18 @@ class ComplianceProfileService:
             name=name.strip(),
             description=description,
             geographic_jurisdiction_id=geographic_jurisdiction_id,
-            industrial_activity_ids=industrial_activity_ids or [],
-            material_category_ids=material_category_ids or [],
-            intended_application_ids=intended_application_ids or [],
-            applicable_obligation_ids=applicable_obligation_ids or [],
+            industrial_activity_ids=[
+                str(item) for item in (industrial_activity_ids or [])
+            ],
+            material_category_ids=[
+                str(item) for item in (material_category_ids or [])
+            ],
+            intended_application_ids=[
+                str(item) for item in (intended_application_ids or [])
+            ],
+            applicable_obligation_ids=[
+                str(item) for item in (applicable_obligation_ids or [])
+            ],
         )
         self._org_profiles.add(profile)
         record_audit_event(
@@ -140,6 +164,7 @@ class ComplianceProfileService:
             raise NotFoundError("profile_not_found", "Compliance profile not found.")
         changed_fields: list[str] = []
         for field, value in updates.items():
+            value = self._json_value(field, value)
             if hasattr(profile, field) and getattr(profile, field) != value:
                 setattr(profile, field, value)
                 changed_fields.append(field)
@@ -223,10 +248,18 @@ class ComplianceProfileService:
             name=name.strip(),
             description=description,
             geographic_jurisdiction_id=geographic_jurisdiction_id,
-            industrial_activity_ids=industrial_activity_ids or [],
-            material_category_ids=material_category_ids or [],
-            intended_application_ids=intended_application_ids or [],
-            applicable_obligation_ids=applicable_obligation_ids or [],
+            industrial_activity_ids=[
+                str(item) for item in (industrial_activity_ids or [])
+            ],
+            material_category_ids=[
+                str(item) for item in (material_category_ids or [])
+            ],
+            intended_application_ids=[
+                str(item) for item in (intended_application_ids or [])
+            ],
+            applicable_obligation_ids=[
+                str(item) for item in (applicable_obligation_ids or [])
+            ],
             permits=permits or [],
             capacity_quantity_attributes=capacity_quantity_attributes or {},
         )
@@ -300,6 +333,7 @@ class ComplianceProfileService:
             raise NotFoundError("profile_not_found", "Compliance profile not found.")
         changed_fields: list[str] = []
         for field, value in updates.items():
+            value = self._json_value(field, value)
             if hasattr(profile, field) and getattr(profile, field) != value:
                 setattr(profile, field, value)
                 changed_fields.append(field)

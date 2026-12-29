@@ -273,12 +273,12 @@ function MobileView({
           onChange={(e) => setQuery(e.target.value)}
         />
         <button
-          className="p-1.5 rounded text-circuit-muted hover:text-circuit-emerald"
+          className="p-1.5 rounded text-circuit-muted hover:text-circuit-sage-dark"
           title="Filters"
         >
           <LayoutList className="h-4 w-4" />
           {filterCount > 0 && (
-            <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-circuit-emerald text-[#0a160f] text-[9px] font-bold flex items-center justify-center">
+            <span className="absolute -top-1 -right-1 h-5 w-5 rounded-full bg-circuit-sage text-[#0a160f] text-[9px] font-bold flex items-center justify-center">
               {filterCount}
             </span>
           )}
@@ -300,7 +300,7 @@ function MobileView({
                 }}
                 className="flex items-start gap-2 p-3 rounded-xl border border-transparent cursor-pointer hover:bg-circuit-overlay hover:border-circuit-border/40 transition-colors"
               >
-                <div className="shrink-0 h-8 w-8 rounded-lg border border-circuit-border/60 flex items-center justify-center bg-circuit-raised text-circuit-emerald text-sm">
+                <div className="shrink-0 h-8 w-8 rounded-lg border border-circuit-border/60 flex items-center justify-center bg-circuit-surface text-circuit-sage-dark text-sm">
                   {node.entity_type.charAt(0)}
                 </div>
                 <div className="flex-1 min-w-0">

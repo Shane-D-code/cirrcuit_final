@@ -10,8 +10,8 @@ interface PageHeaderProps {
   eyebrow?: string;
   /** Optional monospace corner metadata sourced from real records (e.g. coordinates, IDs). */
   meta?: string;
-  /** Accent colour for the section rule: 'sage' | 'pink' | 'cyan' | 'primary' */
-  accent?: 'sage' | 'pink' | 'cyan' | 'primary';
+  /** Accent colour for the section rule: 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta' */
+  accent?: 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta';
 }
 
 export function PageHeader({
@@ -22,13 +22,15 @@ export function PageHeader({
   className,
   eyebrow,
   meta,
-  accent = 'primary',
+  accent = 'sage',
 }: PageHeaderProps) {
   const accentMap: Record<string, string> = {
-    sage: 'bg-circuit-accent',
-    pink: 'bg-circuit-light',
-    cyan: 'bg-circuit-info',
-    primary: 'bg-circuit-primary',
+    sage: 'bg-circuit-sage',
+    pink: 'bg-circuit-pink',
+    cyan: 'bg-circuit-cyan',
+    amber: 'bg-circuit-amber',
+    'dusty-blue': 'bg-circuit-dusty-blue',
+    terracotta: 'bg-circuit-terracotta',
   };
 
   return (

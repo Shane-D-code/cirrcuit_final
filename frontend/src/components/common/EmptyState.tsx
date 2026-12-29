@@ -7,6 +7,8 @@ interface EmptyStateProps {
   title: string;
   description: string;
   action?: ReactNode;
+  /** Icon accent colour keyed to the circuit palette. */
+  color?: 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta';
   compact?: boolean;
   className?: string;
 }
@@ -16,6 +18,7 @@ export function EmptyState({
   title,
   description,
   action,
+  color = 'sage',
   compact = false,
   className,
 }: EmptyStateProps) {
@@ -28,7 +31,7 @@ export function EmptyState({
       )}
     >
       {Icon ? (
-        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-circuit-border bg-circuit-surface text-circuit-secondary">
+        <span className={`flex h-10 w-10 items-center justify-center rounded-full border border-circuit-${color} bg-circuit-${color}-light text-circuit-${color}-dark`}>
           <Icon className="h-5 w-5" aria-hidden="true" />
         </span>
       ) : null}

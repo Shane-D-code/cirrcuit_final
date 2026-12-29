@@ -66,6 +66,7 @@ export function MaterialQualityPage() {
   const {
     data: profile,
     isPending: profilePending,
+    isError: profileError,
   } = useQualityProfile(selectedMaterialId ?? null);
   const {
     data: history,
@@ -78,10 +79,12 @@ export function MaterialQualityPage() {
   const {
     data: anomaliesResult,
     isPending: anomaliesPending,
-  } = useAnomalies({ materialId: selectedMaterialId, page_size: 20 });
+    isError: anomaliesError,
+  } = useAnomalies({ materialId: selectedMaterialId, limit: 20 });
   const {
     data: predictions,
     isPending: predictionsPending,
+    isError: predictionsError,
   } = usePredictProperties(selectedMaterialId ?? null);
 
   const detectAnomalies = useDetectAnomalies();
@@ -125,10 +128,22 @@ export function MaterialQualityPage() {
     );
   }
 
-  const anomalies = anomaliesResult?.items ?? [];
+  if (profileError || anomaliesError || predictionsError) {
+    return (
+      <PageContainer className="max-w-2xl space-y-6">
+        <PageHeader breadcrumb={<Breadcrumbs />} eyebrow="Material Quality Intelligence" title="Quality data unavailable" />
+        <Card role="alert" className="border border-circuit-error/30 p-6 text-sm text-circuit-error">
+          The quality profile could not be loaded. Try again once the API is available.
+        </Card>
+      </PageContainer>
+    );
+  }
+
+  const anomalies = anomaliesResult ?? [];
   const historyItems = history ?? [];
   const consistencyItems = consistency ?? [];
   const predictionsItems = predictions ?? [];
+  const targetProperty = profile?.verified_properties[0]?.property_name;
 
   return (
     <PageContainer className="space-y-8">
@@ -141,8 +156,8 @@ export function MaterialQualityPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => void detectAnomalies.mutate({ materialId: materialIdToUse, persist: true })}
-            disabled={detectAnomalies.isPending}
+            onClick={() => targetProperty && void detectAnomalies.mutate({ materialId: materialIdToUse, propertyName: targetProperty, persist: true })}
+            disabled={detectAnomalies.isPending || !targetProperty}
           >
             {detectAnomalies.isPending ? 'Detecting…' : 'Detect Anomalies'}
           </Button>
@@ -281,8 +296,8 @@ export function MaterialQualityPage() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => void detectAnomalies.mutate({ materialId: materialIdToUse, persist: true })}
-                disabled={detectAnomalies.isPending}
+                onClick={() => targetProperty && void detectAnomalies.mutate({ materialId: materialIdToUse, propertyName: targetProperty, persist: true })}
+                disabled={detectAnomalies.isPending || !targetProperty}
               >
                 {detectAnomalies.isPending ? 'Detecting…' : 'Run Detection'}
               </Button>
@@ -292,7 +307,7 @@ export function MaterialQualityPage() {
             ) : (
               <ul className="divide-y divide-circuit-border/60">
                 {anomalies.map((a) => (
-                  <li key={a.id} className="py-3">
+                  <li key={a.anomaly_id} className="py-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-secondary">
@@ -302,7 +317,7 @@ export function MaterialQualityPage() {
                           {a.explanation ?? 'Anomaly detected'}
                         </p>
                         <p className="mt-0.5 text-[10px] text-circuit-secondary">
-                          Value: {a.value != null ? a.value.toFixed(4) : '—'} ·
+                          Value: {a.observed_value != null ? a.observed_value.toFixed(4) : '—'} ·
                           Expected: {a.expected_min != null && a.expected_max != null ? `${a.expected_min.toFixed(4)} – ${a.expected_max.toFixed(4)}` : '—'}
                         </p>
                       </div>
@@ -313,7 +328,7 @@ export function MaterialQualityPage() {
                           <Button
                             size="sm"
                             variant="secondary"
-                            onClick={() => void reviewAnomaly.mutate({ anomalyId: a.id, input: { review_status: 'CONFIRMED', reviewer_notes: null } })}
+                            onClick={() => void reviewAnomaly.mutate({ anomalyId: a.anomaly_id, input: { review_status: 'CONFIRMED', review_notes: null } })}
                             disabled={reviewAnomaly.isPending}
                           >
                             Confirm
@@ -338,16 +353,16 @@ export function MaterialQualityPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => void createPrediction.mutate(materialIdToUse)}
-                  disabled={createPrediction.isPending}
+                  onClick={() => targetProperty && void createPrediction.mutate({ materialId: materialIdToUse, targetProperty })}
+                  disabled={createPrediction.isPending || !targetProperty}
                 >
                   {createPrediction.isPending ? 'Predicting…' : 'Predict Properties'}
                 </Button>
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => void trainPredictor.mutate(materialIdToUse)}
-                  disabled={trainPredictor.isPending}
+                  onClick={() => targetProperty && void trainPredictor.mutate({ materialId: materialIdToUse, targetProperty })}
+                  disabled={trainPredictor.isPending || !targetProperty}
                   title="Train Random Forest property predictor"
                 >
                   {trainPredictor.isPending ? 'Training…' : 'Train Model'}
@@ -359,11 +374,11 @@ export function MaterialQualityPage() {
             ) : (
               <ul className="divide-y divide-circuit-border/60">
                 {predictionsItems.map((p) => (
-                  <li key={p.id} className="py-3">
+                  <li key={p.prediction_id} className="py-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-secondary">
-                          {p.property_name}
+                          {p.target_property}
                         </p>
                         <p className="text-sm font-medium text-circuit-text truncate">
                           {p.predicted_value != null ? p.predicted_value.toFixed(4) : '—'} {p.unit ?? ''}
@@ -375,10 +390,10 @@ export function MaterialQualityPage() {
                       </div>
                       <PredictionConfidence
                         confidence={p.confidence}
-                        dataSufficient={p.data_sufficient}
+                        dataSufficient={p.status === 'completed'}
                         isTrained={Boolean(p.model_version)}
                       />
-                      {!p.data_sufficient && <span className="text-[10px] text-circuit-warning">Baseline only</span>}
+                      {p.status !== 'completed' && <span className="text-[10px] text-circuit-warning">{p.status}</span>}
                     </div>
                   </li>
                 ))}

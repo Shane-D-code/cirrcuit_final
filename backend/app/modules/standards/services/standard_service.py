@@ -212,7 +212,25 @@ class StandardService:
             is_global_reference=is_global_reference,
             organisation_id=org_id,
         )
-        return self._repo.create(standard)
+        standard = self._repo.create(standard)
+        
+        # Emit real-time event
+        from app.core.realtime import emit_outbox_and_realtime
+        emit_outbox_and_realtime(
+            self._session,
+            organisation_id=standard.organisation_id or current_user.organisation_id,
+            event_type="standard.created",
+            aggregate_type="standard",
+            aggregate_id=standard.id,
+            payload={
+                "standard_id": standard.standard_id,
+                "title": standard.title,
+                "status": standard.status,
+                "verification_status": standard.verification_status,
+            },
+        )
+        
+        return standard
 
     def update_standard(
         self,
@@ -255,7 +273,26 @@ class StandardService:
                     f"A standard with identifier '{standard.standard_id}' already exists.",
                 )
 
-        return self._repo.update(standard)
+        standard = self._repo.update(standard)
+        
+        # Emit real-time event
+        from app.core.realtime import emit_outbox_and_realtime
+        emit_outbox_and_realtime(
+            self._session,
+            organisation_id=standard.organisation_id or current_user.organisation_id,
+            event_type="standard.updated",
+            aggregate_type="standard",
+            aggregate_id=standard.id,
+            payload={
+                "standard_id": standard.standard_id,
+                "title": standard.title,
+                "status": standard.status,
+                "verification_status": standard.verification_status,
+                "updated_fields": list(updates.keys()),
+            },
+        )
+        
+        return standard
 
     def delete_standard(self, standard_id: uuid.UUID, current_user: User) -> None:
         self._require_write(current_user)

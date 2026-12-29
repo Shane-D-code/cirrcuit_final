@@ -9,6 +9,7 @@ export function ExchangeWorkspace() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Exchange"
+        accent="pink"
         title="Listings"
         description={
           "Publish and browse industrial material supply and demand listings. Verified organisations can list fly ash and other materials for exchange."

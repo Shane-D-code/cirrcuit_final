@@ -116,15 +116,15 @@ export function MultiApplicationComparisonPage() {
           <div className="max-w-3xl">
             <div className="flex items-center gap-2.5">
               <span
-                className="h-1.5 w-1.5 rounded-full bg-circuit-lime shadow-[0_0_10px_rgba(163,230,53,0.7)]"
+                className="h-1.5 w-1.5 rounded-full bg-circuit-sage shadow-[0_0_10px_rgba(106,134,62,0.7)]"
                 aria-hidden="true"
               />
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-lime">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-sage-dark">
                 Multi-application comparison
               </p>
             </div>
             <h2 className="mt-3 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-circuit-text sm:text-3xl">
-              <Microscope className="h-6 w-6 text-circuit-lime" aria-hidden="true" />
+              <Microscope className="h-6 w-6 text-circuit-sage-dark" aria-hidden="true" />
               One material → Multiple applications
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-circuit-muted">
@@ -161,7 +161,7 @@ export function MultiApplicationComparisonPage() {
                 <select
                   value={selectedProfileId ?? ''}
                   onChange={(e) => setSelectedProfileId(e.target.value || null)}
-                  className="w-full rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-circuit-emerald"
+                  className="w-full rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-circuit-sage"
                 >
                   <option value="">— Select a material profile —</option>
                   {profiles.map((p: { id: string; profile_name: string; profile_type: string; material_concept_id: string; organisation_id: string | null }) => (
@@ -202,7 +202,7 @@ export function MultiApplicationComparisonPage() {
                             );
                           }
                         }}
-                        className="rounded text-circuit-emerald focus:ring-circuit-emerald"
+                        className="rounded text-circuit-sage-dark focus:ring-circuit-sage"
                       />
                       <span className="text-sm text-circuit-text truncate">
                         {app.preferred_name}
@@ -378,13 +378,13 @@ export function MultiApplicationComparisonPage() {
                     </div>
                     <div className="border-t border-circuit-border/60 px-4 py-3 space-y-2">
                       <div className="flex flex-wrap gap-1 text-[10px]">
-                        <span className="px-1.5 py-0.5 rounded bg-circuit-emerald/[0.1] text-emerald-100 border border-circuit-emerald/30">
+                        <span className="px-1.5 py-0.5 rounded bg-circuit-sage-light text-circuit-sage-dark border border-circuit-sage/30">
                           {satisfied} satisfied
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-circuit-amber/[0.1] text-amber-100 border border-circuit-amber/30">
+                        <span className="px-1.5 py-0.5 rounded bg-circuit-amber-light text-circuit-amber-dark border border-circuit-amber/30">
                           {partial} partial
                         </span>
-                        <span className="px-1.5 py-0.5 rounded bg-circuit-danger/[0.1] text-red-100 border border-circuit-danger/30">
+                        <span className="px-1.5 py-0.5 rounded bg-circuit-error-light text-circuit-error border border-circuit-error/30">
                           {notSatisfied} failed
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-circuit-neutral/[0.1] text-circuit-text border border-circuit-border/30">
@@ -435,7 +435,7 @@ export function MultiApplicationComparisonPage() {
                     </div>
                     {result.assessment.further_testing_required && (
                       <div className="border-t border-circuit-border/50 bg-circuit-cyan/[0.04] px-4 py-3">
-                        <p className="text-[11px] leading-relaxed text-cyan-200">
+                        <p className="text-[11px] leading-relaxed text-circuit-cyan-dark">
                           <TriangleAlert className="h-3 w-3 mr-1" />
                           Further testing: {result.assessment.further_testing_required}
                         </p>

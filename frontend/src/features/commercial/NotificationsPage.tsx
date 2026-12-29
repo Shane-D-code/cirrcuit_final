@@ -110,7 +110,7 @@ export function NotificationsPage() {
                 <DateText value={event.created_at} />
               </div>
               {event.status === 'FAILED' && event.last_error ? (
-                <p className="mt-2 text-xs text-circuit-danger">{event.last_error}</p>
+                <p className="mt-2 text-xs text-circuit-error">{event.last_error}</p>
               ) : null}
               <p className="mt-1 text-xs text-circuit-secondary">
                 Attempts: {event.attempts}/{event.max_attempts}

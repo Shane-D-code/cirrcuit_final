@@ -15,9 +15,9 @@ from sqlalchemy import select, text
 
 from app.core.worker import JobTimeoutError, Worker, _run_with_timeout
 from app.db.session import SessionLocal
+from app.db.tenant import set_tenant_context
 from app.main import app
 from app.models.organisation import Organisation
-from app.db.tenant import set_tenant_context
 from app.models.outbox_event import OutboxEvent, OutboxEventStatus
 from app.models.queued_job import QueuedJob, QueuedJobStatus
 from app.services.job_queue_service import JobQueueService, handler_registry
@@ -166,6 +166,53 @@ def test_worker_retry_exponential_backoff_and_dead_letter() -> None:
     finally:
         session.close()
     assert len(attempts) == 2
+
+
+def test_worker_processes_job_claimed_by_postgres_fallback() -> None:
+    """A fallback claim must be resumed, not claimed a second time."""
+    org_id = _create_org()
+    handled: list[str] = []
+
+    def _record(payload: dict) -> None:
+        handled.append(str(payload["idempotency_key"]))
+
+    class _QueueStub:
+        def acknowledge(self, _queue_name: str, _job_id: UUID) -> None:
+            return None
+
+    handler_registry.register("test_fallback_claimed", _record)
+    session = SessionLocal()
+    try:
+        set_tenant_context(session, org_id)
+        job_id = JobQueueService(session).enqueue(
+            queue_name="default",
+            job_type="test_fallback_claimed",
+            payload={"idempotency_key": "fallback-claim"},
+            organisation_id=org_id,
+        )
+        job = session.get(QueuedJob, job_id)
+        assert job is not None
+        job.status = QueuedJobStatus.CLAIMED
+        session.commit()
+    finally:
+        session.close()
+
+    worker = Worker(
+        worker_id="fallback-test-worker",
+        session_factory=SessionLocal,
+        queue=_QueueStub(),  # type: ignore[arg-type]
+    )
+    worker._process_job(job_id, already_claimed=True)
+
+    session = SessionLocal()
+    try:
+        set_tenant_context(session, org_id)
+        job = session.get(QueuedJob, job_id)
+        assert job is not None
+        assert job.status == QueuedJobStatus.COMPLETED
+    finally:
+        session.close()
+    assert handled == ["fallback-claim"]
 
 
 def test_worker_timeout_raises() -> None:

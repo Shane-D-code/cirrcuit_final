@@ -13,9 +13,9 @@ interface AlertProps {
 
 const VARIANT_CLASSES: Record<AlertVariant, string> = {
   error: 'border-circuit-error/40 bg-circuit-error/10 text-circuit-error',
-  success: 'border-circuit-success/40 bg-circuit-success/10 text-circuit-accent',
+  success: 'border-circuit-success/40 bg-circuit-success/10 text-circuit-success',
   info: 'border-circuit-info/40 bg-circuit-info/10 text-circuit-text',
-  warning: 'border-circuit-warning/40 bg-circuit-warning/10 text-circuit-ink',
+  warning: 'border-circuit-warning/40 bg-circuit-warning/10 text-circuit-warning',
 };
 
 const ICONS: Record<AlertVariant, typeof AlertCircle> = {

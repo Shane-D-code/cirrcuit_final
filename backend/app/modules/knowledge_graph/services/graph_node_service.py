@@ -232,7 +232,7 @@ class GraphNodeService:
             event_metadata=metadata or {},
         )
         self._session.add(event)
-        self._session.flush()
+        self._session.commit()
 
 
 __all__ = ["GraphNodeService"]

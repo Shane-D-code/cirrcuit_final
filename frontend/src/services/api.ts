@@ -9,7 +9,7 @@ export const API_BASE_URL = configuredBaseUrl.replace(/\/+$/, '');
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
-  timeout: 15000,
+  timeout: 300000, // 5 minutes for file uploads
   headers: { 'Content-Type': 'application/json' },
 });
 

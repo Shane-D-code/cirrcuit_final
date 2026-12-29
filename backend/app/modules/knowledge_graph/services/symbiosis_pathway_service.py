@@ -112,6 +112,7 @@ class SymbiosisPathwayService:
                     status=stage_data.get("status", "PROPOSED"),
                 )
 
+        self._session.commit()
         return pathway
 
     def get_pathway(
@@ -161,7 +162,7 @@ class SymbiosisPathwayService:
             status=status,
         )
         self._pathways.add_stage(stage)
-        self._session.flush()
+        self._session.commit()
         return stage
 
     def update_pathway(
@@ -193,7 +194,7 @@ class SymbiosisPathwayService:
 
         if changed_fields:
             pathway.updated_at = datetime.now(UTC)
-            self._session.flush()
+            self._session.commit()
 
         return pathway
 
@@ -230,12 +231,13 @@ class SymbiosisPathwayService:
         if review_notes is not None:
             pathway.review_notes = review_notes
         pathway.updated_at = datetime.now(UTC)
-        self._session.flush()
+        self._session.commit()
         return pathway
 
     def delete_pathway(self, *, pathway_id: UUID, organisation_id: UUID) -> None:
         pathway = self.get_pathway(pathway_id, organisation_id)
         self._pathways.delete(pathway)
+        self._session.commit()
 
 
 __all__ = ["SymbiosisPathwayService"]

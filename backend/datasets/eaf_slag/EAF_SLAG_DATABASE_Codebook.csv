@@ -1,0 +1,107 @@
+﻿Sheet;Column;Definition;Unit
+Sources;Source_No;Source number (key to Slag_Database.Source_No). Gaps correspond to screened articles that contribute no slag data.;
+Sources;Authors;"First author et al.; both authors joined by '&' for two-author papers.";
+Sources;Year;Publication year (year of the journal volume).;
+Sources;Citation;Full citation: Authors (Year) Title. Journal Volume(Issue):pages. DOI URL.;
+Sources;DOI;DOI of the article as a https://doi.org/ URL.;
+Sources;Scope reason;Why the article is included: how the EAF slag is used and which slag data are reported.;
+Sources;Study type;"Type of study as 'category: object (properties)'; category = experimental | experimental + numerical | experimental + LCA.";
+Sources;Slag role;Role of the EAF slag in the study: coarse aggregate | fine aggregate | fine and coarse aggregate.;
+Sources;Concrete / material type;Type of concrete or material produced in the study.;
+Sources;N slag materials;Number of slag records (rows) of this source in Slag_Database.;count
+Slag_Database;Slag_ID;Unique slag-material identifier S<Source_No>-<seq>.;
+Slag_Database;Source_No;"Source number; links each slag record to its article in the Sources sheet.";
+Slag_Database;Reference;"First author et al. (year), as in Sources; letters a/b distinguish two papers by the same authors and year.";
+Slag_Database;DOI;DOI of the article as a https://doi.org/ URL.;
+Slag_Database;Material_label;Label of the slag/fraction used in the paper.;
+Slag_Database;Description;Short description of the slag material/fraction.;
+Slag_Database;Fraction;fine | coarse | all-in | combined fine+coarse | unspecified.;
+Slag_Database;d_min_mm;Lower size (mm).;mm
+Slag_Database;d_max_mm;Upper size / maximum size (mm).;mm
+Slag_Database;Producer_plant;Producer or supplier of the slag.;
+Slag_Database;Country_origin;"Country of origin of the slag; when not stated in the paper, the country where the study was carried out.";
+Slag_Database;Cooling;Cooling method.;
+Slag_Database;Weathering_aging;Weathering/aging treatment and duration.;
+Slag_Database;Processing;Crushing, magnetic separation, sieving, etc.;
+Slag_Database;Usage_in_study;How the slag is used in the study.;
+Slag_Database;Concrete_type;Type of concrete/material in the study.;
+Slag_Database;Same_slag_as;Other works that use the same slag according to the paper.;
+Slag_Database;Density_OD_kgm3;Oven-dry particle density (kg/m3).;kg/m3
+Slag_Database;Density_SSD_kgm3;Saturated-surface-dry particle density (kg/m3).;kg/m3
+Slag_Database;Density_apparent_kgm3;Apparent particle density (kg/m3);kg/m3
+Slag_Database;Density_unspecified_kgm3;Particle density / specific gravity whose basis is not stated (kg/m3).;kg/m3
+Slag_Database;BulkDensity_loose_kgm3;Loose bulk density (kg/m3).;kg/m3
+Slag_Database;BulkDensity_compacted_kgm3;Compacted/rodded bulk density (kg/m3).;kg/m3
+Slag_Database;BulkDensity_unspecified_kgm3;Bulk density (kg/m3).;kg/m3
+Slag_Database;WaterAbsorption_pct;Water absorption (% by mass).;%
+Slag_Database;Porosity_pct;Porosity (%).;%
+Slag_Database;LosAngeles_pct;Los Angeles coefficient (%).;%
+Slag_Database;MicroDeval_pct;Micro-Deval coefficient (%).;%
+Slag_Database;CrushingValue_pct;Aggregate crushing value (%).;%
+Slag_Database;ImpactValue_pct;Aggregate impact value (%).;%
+Slag_Database;FlakinessIndex_pct;Flakiness index (%).;%
+Slag_Database;ShapeIndex_pct;Shape index (%).;%
+Slag_Database;FinenessModulus;Fineness modulus (-).;-
+Slag_Database;FinesContent_pct;Fines content (% passing 0.063).;%
+Slag_Database;SandEquivalent;Sand equivalent (-).;-
+Slag_Database;MgSO4_Soundness_pct;Magnesium sulfate soundness loss (%).;%
+Slag_Database;FreezeThaw_loss_pct;Freeze-thaw mass loss (%).;%
+Slag_Database;FreeCaO_pct;Free lime (wt%).;wt%
+Slag_Database;FreeMgO_pct;Free MgO (wt%).;wt%
+Slag_Database;Chem_method;Analytical technique for the chemical composition.;
+Slag_Database;SiO2_pct;SiO2 content, wt%.;wt%
+Slag_Database;Al2O3_pct;Al2O3 content, wt%.;wt%
+Slag_Database;CaO_pct;CaO content, wt%.;wt%
+Slag_Database;MgO_pct;MgO content, wt%.;wt%
+Slag_Database;FeO_pct;FeO content, wt%.;wt%
+Slag_Database;Fe2O3_pct;Fe2O3 content, wt%.;wt%
+Slag_Database;FeOx_total_unspecified_pct;Total iron oxide reported without oxidation state (FexOy, FeO+Fe2O3, FeO/Fe2O3).;wt%
+Slag_Database;MnO_pct;MnO content, wt%.;wt%
+Slag_Database;Cr2O3_pct;Cr2O3 content, wt%.;wt%
+Slag_Database;TiO2_pct;TiO2 content, wt%.;wt%
+Slag_Database;P2O5_pct;P2O5 content, wt%.;wt%
+Slag_Database;SO3_pct;SO3 content, wt%.;wt%
+Slag_Database;Na2O_pct;Na2O content, wt%.;wt%
+Slag_Database;K2O_pct;K2O content, wt%.;wt%
+Slag_Database;Na2O_plus_K2O_pct;Na2O + K2O reported as one value (alkalis).;wt%
+Slag_Database;Na2Oeq_pct;Na2O-equivalent.;wt%
+Slag_Database;BaO_pct;BaO content, wt%.;wt%
+Slag_Database;V2O5_pct;V2O5 content, wt%.;wt%
+Slag_Database;ZnO_pct;ZnO content, wt%.;wt%
+Slag_Database;CuO_pct;CuO content, wt%.;wt%
+Slag_Database;NiO_pct;NiO content, wt%.;wt%
+Slag_Database;PbO_pct;PbO content, wt%.;wt%
+Slag_Database;Li2O_pct;Li2O content, wt%.;wt%
+Slag_Database;Nb2O5_pct;Nb2O5 content, wt%.;wt%
+Slag_Database;Pr6O11_pct;Pr6O11 content, wt%.;wt%
+Slag_Database;LOI_pct;Loss on ignition (LOI).;wt%
+Slag_Database;CO2_pct;CO2 content, wt%.;wt%
+Slag_Database;CaCO3_pct;CaCO3 content, wt%.;wt%
+Slag_Database;Cl_unspecified_pct;Chloride (Cl) content, solubility not stated.;wt%
+Slag_Database;Cl_water_soluble_pct;Water-soluble chloride (Cl) content.;wt%
+Slag_Database;Cl_acid_soluble_pct;Acid-soluble chloride (Cl) content.;wt%
+Slag_Database;S_total_pct;Total sulfur (S) content.;wt%
+Slag_Database;S_sulfide_pct;Sulfide sulfur content (S as sulfide).;wt%
+Slag_Database;SO3_acid_soluble_pct;Acid-soluble sulfate expressed as SO3.;wt%
+Slag_Database;Sulfate_unspecified_pct;"Sulfate content; expression (SO3 or SO4) and solubility not stated.";wt%
+Slag_Database;Sulfate_water_soluble_unspecified_pct;"Water-soluble sulfate content; expression (SO3 or SO4) not stated.";wt%
+Slag_Database;Oxide_total_printed_pct;Total printed in the paper's table.;wt%
+Slag_Database;Fe_total_elem_pct;Total Fe (elemental wt%).;wt%
+Slag_Database;Mn_elem_pct;Mn as element, wt%.;wt%
+Slag_Database;Ca_elem_pct;Ca as element, wt%.;wt%
+Slag_Database;Si_elem_pct;Si as element, wt%.;wt%
+Slag_Database;Al_elem_pct;Al as element, wt%.;wt%
+Slag_Database;Mg_elem_pct;Mg as element, wt%.;wt%
+Slag_Database;Cr_elem_pct;Cr as element, wt%.;wt%
+Slag_Database;Ti_elem_pct;Ti as element, wt%.;wt%
+Slag_Database;K_elem_pct;K as element, wt%.;wt%
+Slag_Database;V_elem_pct;V as element, wt%.;wt%
+Slag_Database;P_elem_pct;P as element, wt%.;wt%
+Slag_Database;Na_elem_pct;Na as element, wt%.;wt%
+Slag_Database;O_elem_pct;O as element, wt%.;wt%
+Slag_Database;C_elem_pct;C as element, wt%.;wt%
+Slag_Database;Fe_total_pct (harmonized);"Total iron as element (wt%), harmonized across papers: the reported elemental total Fe when available; otherwise Fe = 0.7773·FeO + 0.6994·Fe2O3; when iron oxide is reported without oxidation state, the midpoint of Fe_total_min_pct and Fe_total_max_pct.";wt%
+Slag_Database;Fe_total_min_pct;Lower bound of harmonized total Fe (wt%).;wt%
+Slag_Database;Fe_total_max_pct;Upper bound of harmonized total Fe (wt%).;wt%
+Slag_Database;FeOt_pct (total Fe as FeO);Harmonized total iron expressed as FeO.;wt%
+Slag_Database;Fe2O3t_pct (total Fe as Fe2O3);Harmonized total iron expressed as Fe2O3.;wt%

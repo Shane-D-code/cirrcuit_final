@@ -7,7 +7,7 @@ interface ActivityEvent {
   actor?: string;
   time?: string;
   icon?: LucideIcon;
-  status?: 'completed' | 'pending' | 'error';
+  status?: 'completed' | 'pending' | 'review' | 'error';
 }
 
 interface ActivityTimelineProps {
@@ -17,8 +17,9 @@ interface ActivityTimelineProps {
 }
 
 const STATUS_TONE: Record<string, string> = {
-  completed: 'text-circuit-accent border-circuit-accent/30 bg-circuit-accent/10',
-  pending: 'text-circuit-secondary border-circuit-border bg-circuit-surface',
+  completed: 'text-circuit-sage-dark border-circuit-sage/30 bg-circuit-sage/10',
+  pending: 'text-circuit-dusty-blue-dark border-circuit-dusty-blue/30 bg-circuit-dusty-blue/10',
+  review: 'text-circuit-amber-dark border-circuit-amber/30 bg-circuit-amber/10',
   error: 'text-circuit-error border-circuit-error/30 bg-circuit-error/10',
 };
 

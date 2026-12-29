@@ -89,6 +89,7 @@ export function MatchDashboardPage() {
     <PageContainer>
       <PageHeader
         title="Matching Dashboard"
+        accent="amber"
         description="Deterministic, explainable supply-demand matching for industrial materials"
       />
       <Breadcrumbs />

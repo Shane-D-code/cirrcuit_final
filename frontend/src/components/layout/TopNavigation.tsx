@@ -27,14 +27,16 @@ export function TopNavigation({ mobile = false }: TopNavigationProps) {
             key={section.key}
             to={section.route}
             end={section.route === '/overview'}
-            className={({ isActive }) =>
-              cn(
+            className={({ isActive }) => {
+              const sectionColor = `circuit-${section.color}`;
+              const sectionColorDark = `circuit-${section.color}-dark`;
+              return cn(
                 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors',
                 isActive
-                  ? 'bg-circuit-accent/10 text-circuit-accent border border-circuit-accent/30'
+                  ? `bg-${sectionColor}/10 text-${sectionColorDark} border border-${sectionColor}/30`
                   : 'text-circuit-text hover:bg-circuit-bg',
               )
-            }
+            }}
           >
             <section.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             {section.label}
@@ -54,14 +56,16 @@ export function TopNavigation({ mobile = false }: TopNavigationProps) {
           key={section.key}
           to={section.route}
           end={section.route === '/overview'}
-          className={({ isActive }) =>
-            cn(
+          className={({ isActive }) => {
+            const sectionColor = `circuit-${section.color}`;
+            const sectionColorDark = `circuit-${section.color}-dark`;
+            return cn(
               'shrink-0 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors',
               isActive
-                ? 'bg-circuit-accent text-circuit-surface'
+                ? `bg-${sectionColor} text-${sectionColorDark}`
                 : 'text-circuit-secondary hover:bg-circuit-bg hover:text-circuit-text',
             )
-          }
+          }}
           title={section.items[0]?.description}
         >
           {section.label}

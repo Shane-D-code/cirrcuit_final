@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -225,7 +225,7 @@ function ExtractedEvidencePanel({
       {/* Panel header */}
       <div className="flex items-center justify-between gap-3 border-b border-circuit-border/60 px-3 py-2 bg-circuit-surface/50 shrink-0">
         <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-circuit-emerald" aria-hidden="true" />
+          <Shield className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
           <span className="text-[10px] font-mono text-circuit-faint uppercase tracking-[0.14em]">
             Extracted evidence
           </span>
@@ -266,8 +266,8 @@ function ExtractedEvidencePanel({
                           className={cn(
                             'rounded-lg border p-2.5 transition-colors cursor-pointer',
                             isActive
-                              ? 'border-circuit-emerald/50 bg-circuit-emerald/[0.05]'
-                              : 'border-circuit-border/50 bg-circuit-surface/40 hover:border-circuit-border-strong',
+                              ? 'border-circuit-sage/30 bg-circuit-sage-light'
+                              : 'border-circuit-border/50 bg-circuit-surface/40 hover:border-circuit-border',
                           )}
                           onClick={() =>
                             setActivePropertyId(isActive ? null : prop.id)
@@ -398,7 +398,7 @@ export function EvidenceReviewPage({
 
   const document = documentQuery.data;
   const materials = materialsQuery.data ?? [];
-  const properties = propertiesQuery.data ?? [];
+  const properties = useMemo(() => propertiesQuery.data ?? [], [propertiesQuery.data]);
   const extractionResult = extractionQuery.data;
 
   const [classifyJobId, setClassifyJobId] = useState<string | null>(null);
@@ -430,7 +430,7 @@ export function EvidenceReviewPage({
         queryKey: ['ingestion', 'extraction', documentId],
       });
     }
-  }, [documentId, extractionResult, queryClient, ingestionService]);
+  }, [documentId, extractionResult, queryClient]);
 
   const handleReject = useCallback(async () => {
     if (!extractionResult) return;
@@ -448,7 +448,7 @@ export function EvidenceReviewPage({
         queryKey: ['ingestion', 'extraction', documentId],
       });
     }
-  }, [documentId, extractionResult, queryClient, ingestionService]);
+  }, [documentId, extractionResult, queryClient]);
 
   const handleRequestReprocess = useCallback(() => {
     void ingestionService.reprocessDocument(documentId!);
@@ -503,7 +503,7 @@ export function EvidenceReviewPage({
         error: getApiError(err).message,
       });
     }
-  }, [properties, mlService, stopClassifyPoll]);
+  }, [properties, stopClassifyPoll]);
 
   useEffect(() => {
     return stopClassifyPoll;
@@ -515,7 +515,7 @@ export function EvidenceReviewPage({
     return (
       <PageContainer className="space-y-6">
         <div className="flex min-h-[600px] items-center justify-center">
-          <div className="h-8 w-32 animate-pulse rounded bg-circuit-raised" />
+          <div className="h-8 w-32 animate-pulse rounded bg-circuit-surface" />
         </div>
       </PageContainer>
     );
@@ -546,15 +546,15 @@ export function EvidenceReviewPage({
           <div className="max-w-3xl">
             <div className="flex items-center gap-2.5">
               <span
-                className="h-1.5 w-1.5 rounded-full bg-circuit-emerald shadow-[0_0_10px_rgba(16,185,129,0.7)]"
+                className="h-1.5 w-1.5 rounded-full bg-circuit-sage shadow-[0_0_10px_rgba(106,134,62,0.7)]"
                 aria-hidden="true"
               />
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-emerald">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-sage-dark">
                 Evidence review workspace
               </p>
             </div>
             <h2 className="mt-3 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-circuit-text sm:text-3xl">
-              <Shield className="h-6 w-6 text-circuit-emerald" aria-hidden="true" />
+              <Shield className="h-6 w-6 text-circuit-sage-dark" aria-hidden="true" />
               Review extracted evidence
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-circuit-muted">

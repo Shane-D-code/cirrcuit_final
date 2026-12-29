@@ -16,6 +16,7 @@ export function AssessmentsWorkspace() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Assessments workspace"
+        accent="pink"
         title="Application suitability"
         description={
           "Select a characterised material and an industrial application, evaluate each requirement against the evidence, and generate a decision-ready report. No scores are invented and no certification is issued."

@@ -336,7 +336,7 @@ function ObservationReviewCard({
               </span>
               <span>
                 Normalised:{' '}
-                <span className="font-mono text-circuit-lime">
+                <span className="font-mono text-circuit-sage-dark">
                   {formatMeasurement(
                     observation.normalised_value ?? observation.numeric_value,
                     observation.canonical_unit,
@@ -454,7 +454,7 @@ function ObservationReviewCard({
           >
             <div className="flex items-center gap-2">
               <GitBranch className="h-4 w-4 text-circuit-amber" aria-hidden="true" />
-              <p className="text-xs font-semibold text-amber-100">
+              <p className="text-xs font-semibold text-circuit-amber-dark">
                 Supersede observation with audit trail
               </p>
             </div>
@@ -474,7 +474,7 @@ function ObservationReviewCard({
             <label className="flex items-start gap-2 text-xs text-circuit-muted">
               <input
                 type="checkbox"
-                className="mt-0.5 h-3.5 w-3.5 accent-circuit-lime"
+                className="mt-0.5 h-3.5 w-3.5"
                 checked={createReplacement}
                 onChange={(event) => setCreateReplacement(event.target.checked)}
               />
@@ -617,7 +617,7 @@ export function ObservationReviewWorkflow({
         <div className="border-b border-circuit-border/80 px-4 py-4 sm:px-5">
           <p className="eyebrow">Evidence governance</p>
           <h2 className="mt-1 flex items-center gap-2 text-base font-semibold tracking-tight text-circuit-text">
-            <Shield className="h-4 w-4 text-circuit-emerald" aria-hidden="true" />
+            <Shield className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
             Observation Review Workflow
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-circuit-muted">
@@ -648,10 +648,10 @@ export function ObservationReviewWorkflow({
                   aria-selected={active}
                   onClick={() => setFilter(item.value)}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/40',
+                    'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-sage/40',
                     active
-                      ? 'border-circuit-emerald/45 bg-circuit-emerald/[0.1] text-emerald-100'
-                      : 'border-circuit-border bg-circuit-void/30 text-circuit-muted hover:border-circuit-border-strong hover:text-circuit-text',
+                      ? 'border-circuit-sage/45 bg-circuit-sage-light text-circuit-sage-dark'
+                      : 'border-circuit-border bg-circuit-void/30 text-circuit-muted hover:border-circuit-border hover:text-circuit-text',
                   )}
                 >
                   {item.label}
@@ -671,7 +671,7 @@ export function ObservationReviewWorkflow({
 
         <div className="space-y-3 p-3 sm:p-4">
           {observations.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-circuit-border-strong bg-circuit-void/25 px-4 py-10 text-center">
+            <div className="rounded-lg border border-dashed border-circuit-border bg-circuit-void/25 px-4 py-10 text-center">
               <CheckCircle2
                 className="mx-auto h-6 w-6 text-circuit-faint"
                 aria-hidden="true"
@@ -685,7 +685,7 @@ export function ObservationReviewWorkflow({
               </p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-circuit-border-strong bg-circuit-void/25 px-4 py-8 text-center">
+            <div className="rounded-lg border border-dashed border-circuit-border bg-circuit-void/25 px-4 py-8 text-center">
               <XCircle
                 className="mx-auto h-5 w-5 text-circuit-faint"
                 aria-hidden="true"
@@ -713,7 +713,7 @@ export function ObservationReviewWorkflow({
         <p className="mt-2 text-xs leading-relaxed text-circuit-muted">
           <span className="font-mono text-circuit-text">UNVERIFIED</span> →{' '}
           <span className="font-mono text-circuit-text">PENDING_REVIEW</span> →{' '}
-          <span className="font-mono text-circuit-emerald">VERIFIED</span>. Rejected
+          <span className="font-mono text-circuit-sage-dark">VERIFIED</span>. Rejected
           observations can be reopened for review. Verify actions record the status
           transition; supersession preserves the original raw values, evidence links and
           status while writing an immutable snapshot version. Profile scope:{' '}

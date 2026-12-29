@@ -271,7 +271,7 @@ export function DocumentDetailsPanel({
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg p-2 text-circuit-faint hover:text-circuit-text hover:bg-circuit-overlay/40"
+          className="rounded-lg p-2 text-circuit-faint hover:text-circuit-text hover:bg-circuit-surface/60/40"
           aria-label="Close details"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -344,7 +344,7 @@ export function DocumentDetailsPanel({
               </p>
             )}
             {isJobCancelled && (
-              <p className="mt-1 text-[11px] text-circuit-faint text-danger">
+              <p className="mt-1 text-[11px] text-circuit-error">
                 Job was cancelled.
               </p>
             )}
@@ -362,7 +362,7 @@ export function DocumentDetailsPanel({
             <button
               type="button"
               onClick={handleDownload}
-              className="w-full flex items-center justify-center gap-2 border border-circuit-emerald/40 bg-circuit-emerald/10 rounded-lg px-3 py-2.5 text-sm text-emerald-300 hover:bg-circuit-emerald/20 transition-colors"
+              className="w-full flex items-center justify-center gap-2 border border-circuit-sage/40 bg-circuit-sage/10 rounded-lg px-3 py-2.5 text-sm text-circuit-sage-dark hover:bg-circuit-sage/20 transition-colors"
               title="Download original document"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
@@ -375,10 +375,10 @@ export function DocumentDetailsPanel({
                 disabled={extracting || isExtractionTerminal}
                 className={`w-full flex items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm transition-colors ${
                   extracting
-                    ? 'border-circuit-border-strong bg-circuit-raised/50 text-circuit-muted cursor-not-allowed opacity-60'
+                    ? 'border-circuit-border bg-circuit-surface/60 text-circuit-muted cursor-not-allowed opacity-60'
                     : isExtractionTerminal
-                      ? 'border-circuit-border-strong bg-circuit-raised/70 text-circuit-muted cursor-not-allowed opacity-60'
-                      : 'border-circuit-emerald/40 bg-circuit-emerald/10 text-emerald-300 hover:bg-circuit-emerald/20'
+                      ? 'border-circuit-border bg-circuit-surface/60 text-circuit-muted cursor-not-allowed opacity-60'
+                      : 'border-circuit-sage/40 bg-circuit-sage/10 text-circuit-sage-dark hover:bg-circuit-sage/20'
                 }`}
               >
                 {extracting ? (
@@ -404,7 +404,7 @@ export function DocumentDetailsPanel({
                 type="button"
                 onClick={handleRetryJob}
                 disabled={retrying}
-                className="w-full flex items-center justify-center gap-2 border border-circuit-border-strong bg-circuit-raised/70 rounded-lg px-3 py-2.5 text-sm text-circuit-text hover:bg-circuit-overlay transition-colors"
+                className="w-full flex items-center justify-center gap-2 border border-circuit-border bg-circuit-surface/60 rounded-lg px-3 py-2.5 text-sm text-circuit-text hover:bg-circuit-surface/60 transition-colors"
               >
                 {retrying ? (
                   <RotateIcon className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -422,7 +422,7 @@ export function DocumentDetailsPanel({
                   type="button"
                   onClick={handleCancelJob}
                   disabled={cancelling}
-                  className="w-full flex items-center justify-center gap-2 border border-circuit-danger/40 bg-circuit-danger/10 rounded-lg px-3 py-2.5 text-sm text-danger hover:bg-circuit-danger/20 transition-colors"
+                  className="w-full flex items-center justify-center gap-2 border border-circuit-error/40 bg-circuit-error-light rounded-lg px-3 py-2.5 text-sm text-circuit-error hover:bg-circuit-error/20 transition-colors"
                 >
                   {cancelling ? (
                     <TrashIcon className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -437,7 +437,7 @@ export function DocumentDetailsPanel({
                 type="button"
                 onClick={handleReprocessDocument}
                 disabled={reprocessing}
-                className="w-full flex items-center justify-center gap-2 border border-circuit-border-strong bg-circuit-raised/70 rounded-lg px-3 py-2.5 text-sm text-circuit-text hover:bg-circuit-overlay transition-colors"
+                className="w-full flex items-center justify-center gap-2 border border-circuit-border bg-circuit-surface/60 rounded-lg px-3 py-2.5 text-sm text-circuit-text hover:bg-circuit-surface/60 transition-colors"
               >
                 {reprocessing ? (
                   <RotateIcon className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -626,7 +626,7 @@ export function DocumentDetailsPanel({
                           <span>{stage.duration_ms}ms</span>
                         )}
                         {stage.error_code && (
-                          <span className="text-danger">{stage.error_code}</span>
+                          <span className="text-circuit-error">{stage.error_code}</span>
                         )}
                       </div>
                     </div>

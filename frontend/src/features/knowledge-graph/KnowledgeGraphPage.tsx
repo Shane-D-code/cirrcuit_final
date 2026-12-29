@@ -40,7 +40,7 @@ export function KnowledgeGraphPage() {
           </h3>
           <ul className="space-y-3 text-sm text-circuit-text/90">
             <li className="flex items-start gap-2">
-              <Network className="h-4 w-4 shrink-0 text-circuit-emerald mt-0.5" />
+              <Network className="h-4 w-4 shrink-0 text-circuit-sage-dark mt-0.5" />
               <span className="leading-relaxed">Organisations, facilities, sectors, and processes.</span>
             </li>
             <li className="flex items-start gap-2">
@@ -48,7 +48,7 @@ export function KnowledgeGraphPage() {
               <span className="leading-relaxed">Material concepts, waste streams, by-products, and recovered resources.</span>
             </li>
             <li className="flex items-start gap-2">
-              <Shield className="h-4 w-4 shrink-0 text-circuit-lime mt-0.5" />
+              <Shield className="h-4 w-4 shrink-0 text-circuit-sage-dark mt-0.5" />
               <span className="leading-relaxed">Verified vs proposed relationships with full evidence traceability.</span>
             </li>
           </ul>

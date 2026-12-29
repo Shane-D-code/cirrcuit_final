@@ -96,20 +96,20 @@ export function MaterialIntelligencePage() {
     <PageContainer className="space-y-6">
       <section className="relative overflow-hidden rounded-2xl border border-circuit-border bg-gradient-to-br from-[#0a2017] via-circuit-surface to-[#07110d] p-5 shadow-panel sm:p-7">
         <div className="pointer-events-none absolute inset-0 surface-grid opacity-30 [background-size:40px_40px]" />
-        <div className="pointer-events-none absolute -right-24 -top-28 h-64 w-64 rounded-full bg-circuit-emerald/[0.12] blur-3xl" />
+        <div className="pointer-events-none absolute -right-24 -top-28 h-64 w-64 rounded-full bg-circuit-sage-light blur-3xl" />
         <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <div className="flex items-center gap-2.5">
               <span
-                className="h-1.5 w-1.5 rounded-full bg-circuit-lime shadow-[0_0_10px_rgba(163,230,53,0.7)]"
+                className="h-1.5 w-1.5 rounded-full bg-circuit-sage shadow-[0_0_10px_rgba(106,134,62,0.7)]"
                 aria-hidden="true"
               />
-              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-emerald">
+              <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-sage-dark">
                 Scientific material intelligence
               </p>
             </div>
             <h2 className="mt-3 flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-circuit-text sm:text-3xl">
-              <Microscope className="h-6 w-6 text-circuit-lime" aria-hidden="true" />
+              <Microscope className="h-6 w-6 text-circuit-sage-dark" aria-hidden="true" />
               Material Intelligence Workspace
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-relaxed text-circuit-muted">
@@ -296,9 +296,9 @@ export function MaterialIntelligencePage() {
                       id={`material-tab-${tab.id}`}
                       onClick={() => setActiveTab(tab.id)}
                       className={cn(
-                        'inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/40',
+                        'inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-sage/40',
                         active
-                          ? 'bg-circuit-emerald/15 text-emerald-100 shadow-[inset_0_0_0_1px_rgba(16,185,129,0.35)]'
+                          ? 'bg-circuit-sage-light text-circuit-sage-dark shadow-[inset_0_0_0_1px_rgba(106,134,62,0.35)]'
                           : 'text-circuit-muted hover:bg-white/[0.04] hover:text-circuit-text',
                       )}
                     >

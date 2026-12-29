@@ -9,6 +9,8 @@ import { PageContainer } from '@/components/layout/PageContainer';
 import { PageHeader } from '@/components/layout/PageHeader';
 import { Breadcrumbs } from '@/components/layout/Breadcrumbs';
 import { useCreateDemandListing } from '@/hooks/useListings';
+import { getApiError, extractFieldErrors } from '@/utils/apiError';
+import { Alert } from '@/components/ui/Alert';
 import type {
   DemandListingCreateInput,
   QuantityUnit,
@@ -46,32 +48,40 @@ export function CreateDemandListingPage() {
     currency: 'INR',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [apiError, setApiError] = useState<string | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setErrors({});
+    setApiError(null);
+    const nextErrors: Record<string, string> = {};
 
     if (!formData.material_concept_id) {
-      setErrors((prev) => ({ ...prev, material_concept_id: 'Material concept is required' }));
+      nextErrors.material_concept_id = 'Material concept is required';
     }
     if (!formData.required_quantity || parseFloat(formData.required_quantity) <= 0) {
-      setErrors((prev) => ({
-        ...prev,
-        required_quantity: 'Valid quantity is required',
-      }));
+      nextErrors.required_quantity = 'Valid quantity is required';
     }
     if (!formData.delivery_location) {
-      setErrors((prev) => ({ ...prev, delivery_location: 'Delivery location is required' }));
+      nextErrors.delivery_location = 'Delivery location is required';
     }
     if (!formData.target_delivery_date) {
-      setErrors((prev) => ({ ...prev, target_delivery_date: 'Target delivery date is required' }));
+      nextErrors.target_delivery_date = 'Target delivery date is required';
     }
 
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      return;
+    }
 
     createDemandListing.mutate(formData, {
       onSuccess: () => {
         navigate('/exchange/my-listings');
+      },
+      onError: (error) => {
+        const parsed = getApiError(error);
+        setApiError(parsed.message);
+        setErrors(extractFieldErrors(parsed));
       },
     });
   };
@@ -88,6 +98,7 @@ export function CreateDemandListingPage() {
       />
 
       <form onSubmit={handleSubmit} className="space-y-6">
+        {apiError && <Alert variant="error">{apiError}</Alert>}
         <Card className="p-5 sm:p-6">
           <h3 className="text-base font-semibold text-circuit-text mb-4">
             Material & Application

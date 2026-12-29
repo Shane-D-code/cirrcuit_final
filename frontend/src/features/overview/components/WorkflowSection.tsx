@@ -1,5 +1,6 @@
 import { Info } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
+import { cn } from '@/utils/cn';
 
 const WORKFLOW_STEPS = [
   {
@@ -44,7 +45,7 @@ export function WorkflowSection() {
             From by-product to verified input
           </h2>
         </div>
-        <span className="rounded-full border border-circuit-border-strong bg-circuit-raised px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-circuit-muted">
+        <span className={`rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-[0.12em] border-circuit-sage bg-circuit-sage/10 text-circuit-sage-dark`}>
           Planned · Fly ash → cement
         </span>
       </div>
@@ -59,7 +60,7 @@ export function WorkflowSection() {
       <ol className="mt-6 grid gap-x-8 gap-y-5 sm:grid-cols-2">
         {WORKFLOW_STEPS.map((step, index) => (
           <li key={step.title} className="flex gap-3">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-circuit-emerald/20 bg-circuit-emerald/[0.07] font-mono text-[10px] font-medium text-circuit-lime">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-circuit-sage/20 bg-circuit-sage/5 font-mono text-[10px] font-medium text-circuit-sage-dark">
               {String(index + 1).padStart(2, '0')}
             </span>
             <div>
@@ -70,8 +71,10 @@ export function WorkflowSection() {
         ))}
       </ol>
 
-      <div className="mt-6 flex items-start gap-2.5 rounded-lg border border-circuit-cyan/20 bg-circuit-cyan/[0.04] px-3.5 py-3">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-cyan-300" aria-hidden="true" />
+      <div className={cn(
+        'mt-6 flex items-start gap-2.5 rounded-lg border border-circuit-cyan/20 bg-circuit-cyan/5 px-3.5 py-3',
+      )}>
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-circuit-cyan-dark" aria-hidden="true" />
         <p className="text-xs leading-relaxed text-circuit-muted">
           No scientific analysis, matching or simulation has occurred yet. Metrics on this page
           intentionally show empty states until those modules are implemented.

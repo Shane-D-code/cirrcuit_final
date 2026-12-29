@@ -1,0 +1,130 @@
+[
+  {
+    "dataset": "eaf_slag",
+    "file": "datasets/eaf_slag/EAF_SLAG_DATABASE_Sources.csv",
+    "source": "https://zenodo.org/records/24820146",
+    "licence": "cc-by-4.0",
+    "sha256": "1797b8bae604ea42597883e7258fffedea60614803fdff15e68a8a5e5160bceb",
+    "downloaded_at": "2026-12-29T12:32:09.680241+00:00"
+  },
+  {
+    "dataset": "eaf_slag",
+    "file": "datasets/eaf_slag/EAF_SLAG_DATABASE_Codebook.csv",
+    "source": "https://zenodo.org/records/24820146",
+    "licence": "cc-by-4.0",
+    "sha256": "8304f0d95eb67cd1c2011c307e597b6066cdce855145990ee627c28516abf5fa",
+    "downloaded_at": "2026-12-29T12:32:10.217407+00:00"
+  },
+  {
+    "dataset": "eaf_slag",
+    "file": "datasets/eaf_slag/EAF_SLAG_DATABASE.xlsx",
+    "source": "https://zenodo.org/records/24820146",
+    "licence": "cc-by-4.0",
+    "sha256": "eceb964dc8c94be20148bb43bf0c607f5281c109f9260ef49d8541009d13d3c4",
+    "downloaded_at": "2026-12-29T12:32:11.727712+00:00"
+  },
+  {
+    "dataset": "eaf_slag",
+    "file": "datasets/eaf_slag/EAF_SLAG_DATABASE_Slag_Database.csv",
+    "source": "https://zenodo.org/records/24820146",
+    "licence": "cc-by-4.0",
+    "sha256": "3693c2367795f0bf55e3609f2e771cfc50231df6329edad0bfa8602599d94dbc",
+    "downloaded_at": "2026-12-29T12:32:12.916114+00:00"
+  },
+  {
+    "dataset": "futuram_slags_ashes_sludges",
+    "file": "datasets/futuram_slags_ashes_sludges/260429_dataset_template_deposit-centric_slagsAndAshes.xlsx",
+    "source": "https://zenodo.org/records/20340605",
+    "licence": "cc-by-4.0",
+    "sha256": "e12b780eb4d20582ec7eb3a303f03421afa7ae7dc382c33cfb8fb59de98d7ac2",
+    "downloaded_at": "2026-12-29T12:32:24.808456+00:00"
+  },
+  {
+    "dataset": "eaf_slag_concrete",
+    "file": "datasets/eaf_slag_concrete/EAF_CONCRETE_DATABASE.xlsx",
+    "source": "https://zenodo.org/records/25041507",
+    "licence": "cc-by-4.0",
+    "sha256": "c4db20b0f26d09ba92e7007e2bdb6386754428d06712b6e16bf4112af788d8af",
+    "downloaded_at": "2026-12-29T12:32:39.208536+00:00"
+  },
+  {
+    "dataset": "eaf_slag_concrete",
+    "file": "datasets/eaf_slag_concrete/EAF_CONCRETE_DATABASE_Sources.csv",
+    "source": "https://zenodo.org/records/25041507",
+    "licence": "cc-by-4.0",
+    "sha256": "56336bfe4e17cddc0d824e0396d19309b969bbd76210fc8c6f2967bc87d2a6eb",
+    "downloaded_at": "2026-12-29T12:32:44.603534+00:00"
+  },
+  {
+    "dataset": "eaf_slag_concrete",
+    "file": "datasets/eaf_slag_concrete/EAF_CONCRETE_DATABASE_Codebook.csv",
+    "source": "https://zenodo.org/records/25041507",
+    "licence": "cc-by-4.0",
+    "sha256": "723960df5e07e7ea97c60af76da36f3b3f381523ec5a7ee6d964390584e419f0",
+    "downloaded_at": "2026-12-29T12:32:45.183906+00:00"
+  },
+  {
+    "dataset": "eaf_slag_concrete",
+    "file": "datasets/eaf_slag_concrete/EAF_CONCRETE_DATABASE_EAFC_Database.csv",
+    "source": "https://zenodo.org/records/25041507",
+    "licence": "cc-by-4.0",
+    "sha256": "29cc6079b9163585b425e668aca77def6bcd118a66a9303d7ee12c0cef95b0be",
+    "downloaded_at": "2026-12-29T12:32:45.822316+00:00"
+  },
+  {
+    "dataset": "flyash_activated_concrete",
+    "file": "datasets/flyash_activated_concrete/Bibliography.txt",
+    "source": "https://zenodo.org/records/15313953",
+    "licence": "cc-by-4.0",
+    "sha256": "8f9102f62fe2366d6c81a2afd1dce4a73a03f941e00331c52d9d014eca6aabc9",
+    "downloaded_at": "2026-12-29T12:33:03.912377+00:00"
+  },
+  {
+    "dataset": "flyash_activated_concrete",
+    "file": "datasets/flyash_activated_concrete/README.docx",
+    "source": "https://zenodo.org/records/15313953",
+    "licence": "cc-by-4.0",
+    "sha256": "08a57d677bbb56ce65f3de12f759562bd09f37be0a8638b7d065db0d20c56389",
+    "downloaded_at": "2026-12-29T12:33:05.484448+00:00"
+  },
+  {
+    "dataset": "flyash_activated_concrete",
+    "file": "datasets/flyash_activated_concrete/FA-ACC dataset.xlsx",
+    "source": "https://zenodo.org/records/15313953",
+    "licence": "cc-by-4.0",
+    "sha256": "31b491e66639c8bfe6c93489af1c9fd16d32eccd7850d97022102d61f8e2d679",
+    "downloaded_at": "2026-12-29T12:33:07.489553+00:00"
+  },
+  {
+    "dataset": "flyash_activated_concrete",
+    "file": "datasets/flyash_activated_concrete/FA-ACC dataset.csv",
+    "source": "https://zenodo.org/records/15313953",
+    "licence": "cc-by-4.0",
+    "sha256": "4914bfc2b59c678e8279c7fc9dbd243509681355f0977d9325bf14985d16de5d",
+    "downloaded_at": "2026-12-29T12:33:11.812610+00:00"
+  },
+  {
+    "dataset": "usgs_alaska_fly_ash",
+    "file": "datasets/usgs_alaska_fly_ash/Bulk_chemistry_data_from_Alaskan_Stoker-Boiler_fly_ash_revised.csv",
+    "source": "https://www.sciencebase.gov/catalog/item/600ee40ad34e162231fecc28",
+    "licence": "USGS data release (confirm terms on the page)",
+    "sha256": "334e797fac9fe0074e068ed1b27690ee917b97bb979a74d4de981d9a0e800245",
+    "downloaded_at": "2026-12-29T12:33:13.724794+00:00"
+  },
+  {
+    "dataset": "usgs_alaska_fly_ash",
+    "file": "datasets/usgs_alaska_fly_ash/Bulk_chemistry_data_for_Alaskan_Stoker-Boiler_fly_ash_revised.xml",
+    "source": "https://www.sciencebase.gov/catalog/item/600ee40ad34e162231fecc28",
+    "licence": "USGS data release (confirm terms on the page)",
+    "sha256": "d1bedbb08d429020ec9be1cc1e321af6312238a4036d26b7394e4f2675d52cc8",
+    "downloaded_at": "2026-12-29T12:33:14.787406+00:00"
+  },
+  {
+    "dataset": "uci_concrete",
+    "file": "datasets/uci_concrete/concrete.csv",
+    "source": "https://archive.ics.uci.edu/dataset/165",
+    "licence": "CC BY 4.0 (confirm on the page)",
+    "sha256": "2f6e632031e655e2344153e4d84bbebcfc7d53f91cad3ab8130076a8e1d4e1be",
+    "downloaded_at": "2026-12-29T12:33:17.058267+00:00"
+  }
+]

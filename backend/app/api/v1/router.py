@@ -4,6 +4,7 @@ from app.api.v1.endpoints import (
     application_suitability,
     audit_events,
     auth,
+    events,
     evidence_access,
     fulfilment,
     health,
@@ -45,6 +46,7 @@ api_router.include_router(permits.router)
 api_router.include_router(policy.router)
 api_router.include_router(evidence_access.router)
 api_router.include_router(audit_events.router)
+api_router.include_router(events.router)
 api_router.include_router(ingestion.router)
 api_router.include_router(listings.router)
 api_router.include_router(matching.router)

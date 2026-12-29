@@ -80,7 +80,7 @@ export function RecentActivity() {
                 : 'Organisation member';
           return (
             <li key={event.id} className="flex items-start gap-3 py-3.5 first:pt-0 last:pb-0">
-              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-circuit-border bg-circuit-raised/70 text-circuit-muted">
+              <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-circuit-border bg-circuit-surface/60 text-circuit-muted">
                 <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               </span>
               <div className="min-w-0 flex-1">

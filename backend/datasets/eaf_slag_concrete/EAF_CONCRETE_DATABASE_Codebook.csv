@@ -1,0 +1,81 @@
+﻿Sheet;Column;Definition;Unit
+Sources;Source_No;"Source number (key to EAFC_Database.Source_No). Same numbering as the EAF SLAG DATABASE; gaps correspond to articles that contribute no mix to this database.";
+Sources;Authors;"First author et al.; both authors joined by '&' for two-author papers; surname only for single-author papers.";
+Sources;Year;Publication year (year of the journal volume).;
+Sources;Citation;Full citation: Authors (Year) Title. Journal Volume(Issue):pages. DOI URL.;
+Sources;DOI;DOI of the article as a https://doi.org/ URL.;
+Sources;Scope reason;Why the article is included in this database (how the EAF slag is used, reference mix and properties reported) and which of its mixes are not included.;
+Sources;Study type;"Type of study as 'category: object (properties)'; category = experimental | experimental + numerical | experimental + LCA.";
+Sources;Slag role;Role of the EAF slag in the concretes of this database: coarse aggregate | fine aggregate | fine and coarse aggregate.;
+Sources;Concrete / material type;Type of concrete produced in the study (same text as in the Sources sheet of the EAF SLAG DATABASE).;
+Sources;N mixes;Number of mixes (rows) of this source in EAFC_Database.;count
+EAFC_Database;Mix_ID;Unique mix identifier EAFC-<nnn>.;
+EAFC_Database;Source_No;"Source number; links each mix to its article in the Sources sheet. Same numbering as Source_No in the EAF SLAG DATABASE.";
+EAFC_Database;Reference;"First author et al. (year), as in Sources (Authors (Year)); letters a/b distinguish two papers by the same authors and year.";
+EAFC_Database;DOI;DOI of the article as a https://doi.org/ URL.;
+EAFC_Database;Mix_label;Mix label as printed in the paper (label of its results tables).;
+EAFC_Database;Country;Country where the study was carried out.;
+EAFC_Database;Concrete_type;"NAC = natural-aggregate reference concrete; EAFC = concrete with EAF slag aggregate.";
+EAFC_Database;Duplicate_group_ID;"Code grouping rows that are probably the same casting published in two papers: DUP-1 = Faleschini et al. (2016) [Source 23] Mix C and Faleschini et al. (2015) [Source 27] C400-0.4; DUP-2 = Faleschini et al. (2016) [Source 23] Mix E1 and Faleschini et al. (2015) [Source 27] E400-0.4.";
+EAFC_Database;Replaced_Frac;"Aggregate fraction replaced by EAF slag, coded for the statistical analysis: CA = coarse; FA = fine; FA + CA = fine and coarse; None replaced = NAC reference.";
+EAFC_Database;Replaced_Basis;Basis of the replacement as stated in the paper: Volume | Mass | Not stated. Blank for NAC rows (no replacement).;
+EAFC_Database;Slag_Npct;Nominal EAF slag share of the total aggregate, as a fraction (0-1).;-
+EAFC_Database;Replacement_FA_pct;Share of the natural fine aggregate replaced by EAF slag, as reported.;%
+EAFC_Database;Replacement_CA_pct;Share of the natural coarse aggregate replaced by EAF slag, as reported.;%
+EAFC_Database;Slag_Density;Particle density of the EAF slag aggregate as published.;kg/m3
+EAFC_Database;Slag_Density_basis;Basis of Slag_Density as published: apparent | SSD | not stated.;
+EAFC_Database;Dmax;Maximum aggregate size of the concrete (largest aggregate of the mix).;mm
+EAFC_Database;Fe_reported_pct;"Iron content of the slag exactly as printed, in the paper itself or in Fe_reported_source; chemical form in Fe_reported_as.";wt%
+EAFC_Database;Fe_reported_as;Chemical form of Fe_reported_pct as printed: FeO | Fe2O3 | total iron oxide (FexOy, oxidation state not stated) | Fe (elemental, total).;
+EAFC_Database;Fe_reported_source;Origin of Fe_reported_pct when the paper itself reports no iron: related paper, its slag record (Slag_ID) in the EAF SLAG DATABASE and the reason. Blank = value printed in this paper.;
+EAFC_Database;FeO_pct;"Harmonized total iron of the slag expressed as FeO, as a mass fraction (0-1), computed from Fe_reported_pct with one rule for all rows: FeO x 1; Fe2O3 x 0.8998; Fe (elemental) x 1.2865; total iron oxide with unstated oxidation state x 0.9499 (mean of the FeO and Fe2O3 hypotheses).";-
+EAFC_Database;W_B_ratio;Effective water/binder ratio used in the analysis.;-
+EAFC_Database;Admix;"Admixture code, from the text in Admixtures: SP = superplasticizer; WR = water reducer / plasticizer; AE = air-entraining agent; combinations SP+AE, SP+WR, WR+AE; None = no admixture reported.";
+EAFC_Database;Sand_kg;Natural fine aggregate content used in the analysis.;kg/m3
+EAFC_Database;EAFS_FA_kg;EAF slag fine aggregate content used in the analysis.;kg/m3
+EAFC_Database;Nat_CA_kg;Natural coarse aggregate content used in the analysis.;kg/m3
+EAFC_Database;EAFS_CA_kg;EAF slag coarse aggregate content used in the analysis.;kg/m3
+EAFC_Database;Fresh_Density;Fresh density measured and printed in the paper.;kg/m3
+EAFC_Database;Hard_Density;Hardened density used in the analysis.;kg/m3
+EAFC_Database;fcm_exp;"28-day compressive strength used in the analysis: cylinder values as reported; cube values x 0.83 irrespective of cube size.";MPa
+EAFC_Database;fcm_exp_basis;Specimen, age and conversion behind fcm_exp (derived by comparing fcm_exp with the reported value in fc_28_raw_MPa).;
+EAFC_Database;fctm_exp;"28-day tensile strength used in the analysis: splitting tensile strength (x 1.0) whenever the paper reports it; flexural strength x alpha_fl (fib Model Code 2010: alpha_fl = 0.06 h^0.7/(1 + 0.06 h^0.7), h = prism depth in mm) only for the studies without a splitting test.";MPa
+EAFC_Database;fctm_exp_basis;Test and conversion behind fctm_exp (splitting, or flexural x alpha_fl).;
+EAFC_Database;Ecm_exp;"Static modulus of elasticity used in the analysis; test age in Ecm_exp_basis.";GPa
+EAFC_Database;Ecm_exp_basis;Age of the modulus test behind Ecm_exp.;
+EAFC_Database;Replacement_description;Replacement of natural aggregate by EAF slag as described in the paper.;
+EAFC_Database;Replaced_fraction;Aggregate fraction replaced by EAF slag, as described in the paper: fine | coarse | fine+coarse | none.;
+EAFC_Database;Replacement_level_reported_pct;"Replacement level as reported in the paper when it is a single number; basis in Replacement_basis_reported.";%
+EAFC_Database;Replacement_level_reported_note;Replacement level as reported in the paper when it is not a single number (levels of several fractions or a description). Blank = not needed.;
+EAFC_Database;Replacement_basis_reported;Basis of the reported replacement level, as stated in the paper: volume | volume (share of total aggregate) | mass | unspecified.;
+EAFC_Database;Cement_type;"Cement type and strength class: EN 197-1 notation for European-type cements (e.g. CEM I 52.5 R); otherwise the designation of the paper (Portland cement Type I/II, OPC 53 grade, ...). Details in Cement_type_note.";
+EAFC_Database;Cement_type_note;Details of the cement as printed in the paper (composition, properties, supplier or original designation).;
+EAFC_Database;Cement_kg_m3;Cement content as printed in the paper.;kg/m3
+EAFC_Database;SCM;Supplementary cementitious materials.;
+EAFC_Database;SCM_kg_m3;Total content of supplementary cementitious materials.;kg/m3
+EAFC_Database;Water_kg_m3;Water content as printed in the paper.;kg/m3
+EAFC_Database;w/c_reported;Water/cement ratio as printed in the paper.;-
+EAFC_Database;w/b_reported;Water/binder ratio as printed in the paper.;-
+EAFC_Database;Admixtures;"Admixtures as 'code (description; product, supplier): dosage unit'; several separated by '; '.";
+EAFC_Database;Natural_total_kg_m3;Total natural aggregate content.;kg/m3
+EAFC_Database;EAF_total_kg_m3;Total EAF slag aggregate content.;kg/m3
+EAFC_Database;Aggregate_total_kg_m3;Total aggregate content (natural + EAF slag).;kg/m3
+EAFC_Database;Dmax_natural_coarse_mm;Maximum size of the natural coarse aggregate.;mm
+EAFC_Database;Dmax_EAF_mm;Maximum size of the EAF slag aggregate.;mm
+EAFC_Database;Slump_mm;Slump of the fresh concrete.;mm
+EAFC_Database;Fresh_density_measured_kgm3;Measured fresh density as printed in the paper.;kg/m3
+EAFC_Database;Air_content_pct;Air content of the fresh concrete.;%
+EAFC_Database;Hardened_density_kgm3;Hardened density as printed in the paper.;kg/m3
+EAFC_Database;fc_28_raw_MPa;28-day compressive strength as reported, before any specimen conversion (specimen in fc_specimen).;MPa
+EAFC_Database;fc_specimen;Specimen of the compressive strength test.;
+EAFC_Database;fc_SD_MPa;Standard deviation of fc_28_raw_MPa as printed.;MPa
+EAFC_Database;fc_n;Number of specimens of the compressive strength test.;count
+EAFC_Database;fct_sp_28_MPa;28-day splitting tensile strength as reported.;MPa
+EAFC_Database;fct_sp_specimen;Specimen of the splitting tensile test.;
+EAFC_Database;fct_fl_28_MPa;28-day flexural strength as reported.;MPa
+EAFC_Database;fct_fl_specimen;Prism of the flexural test.;
+EAFC_Database;fct_fl_test;Flexural test: standard first, then loading arrangement and other details in parentheses.;
+EAFC_Database;E_raw;Modulus of elasticity as reported, in GPa.;GPa
+EAFC_Database;E_age_d;Age of the modulus of elasticity test.;d
+EAFC_Database;E_test;Modulus of elasticity test: standard first, then method and other details in parentheses.;
+EAFC_Database;E_specimen;Specimen of the modulus of elasticity test.;

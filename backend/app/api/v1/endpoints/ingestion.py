@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 
 from fastapi import (
@@ -61,6 +61,7 @@ from app.modules.ingestion.schemas.job import (
     IngestionJobRead,
 )
 from app.modules.ingestion.services import (
+    ExtractionObservationBridge,
     ExtractionService,
     IngestionOrchestrator,
     IngestionService,
@@ -475,6 +476,162 @@ def get_properties(
                 )
             )
     return measurements
+
+
+@router.post(
+    "/documents/{document_id}/materialize",
+    summary="Promote an extraction result into a material profile + observations.",
+)
+def materialize_extraction(
+    document_id: uuid.UUID,
+    actor: UploadUser,
+    session: DbSession,
+    promote_all: bool = False,
+    profile_name: str | None = None,
+    profile_type: str = "ORGANISATION",
+) -> dict[str, Any]:
+    """Materialize the latest extraction result for a document.
+
+    Promotes extracted candidates into :class:`MaterialPropertyObservation`
+    rows in ``PENDING_REVIEW`` status, linked to immutable evidence records,
+    under a new (or existing) organisation material profile.  No observation
+    becomes ``VERIFIED`` until a human reviews it through the observation
+    review endpoint.
+    """
+    service = ExtractionService(session)
+    result = service._results.latest_for_document(actor.organisation_id, document_id)
+    if result is None:
+        raise NotFoundError(
+            "extraction_result_not_found", "No extraction result found."
+        )
+    bridge = ExtractionObservationBridge(session, actor=actor)
+    return bridge.materialize_extraction(
+        result.id,
+        profile_name=profile_name,
+        profile_type=profile_type,
+        promote_all=promote_all,
+    )
+
+
+@router.get(
+    "/evidence",
+    summary="List persisted evidence records for the caller's organisation",
+)
+def list_evidence_records(
+    actor: CurrentUser,
+    session: DbSession,
+    document_id: uuid.UUID | None = Query(default=None),
+    review_status: str | None = Query(default=None),
+    search: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    """Return traceable evidence records joined with document, property, and observation review state."""
+    from sqlalchemy import func, select
+
+    from app.models.material_property_observation import MaterialPropertyObservation
+    from app.modules.ingestion.models.document import IndustrialDocument
+    from app.modules.ingestion.models.extraction import (
+        EvidenceRecord,
+        ExtractedMaterial,
+        ExtractedProperty,
+    )
+
+    stmt = (
+        select(
+            EvidenceRecord,
+            IndustrialDocument.original_filename,
+            ExtractedProperty.property_name,
+            ExtractedProperty.raw_value,
+            ExtractedProperty.raw_unit,
+            ExtractedProperty.canonical_property,
+            ExtractedMaterial.material_name,
+            MaterialPropertyObservation.id.label("observation_id"),
+            MaterialPropertyObservation.observation_status.label("observation_status"),
+            MaterialPropertyObservation.material_profile_id.label("profile_id"),
+        )
+        .join(
+            IndustrialDocument,
+            IndustrialDocument.id == EvidenceRecord.document_id,
+        )
+        .outerjoin(
+            ExtractedProperty,
+            ExtractedProperty.evidence_id == EvidenceRecord.id,
+        )
+        .outerjoin(
+            ExtractedMaterial,
+            ExtractedMaterial.id == ExtractedProperty.material_id,
+        )
+        .outerjoin(
+            MaterialPropertyObservation,
+            MaterialPropertyObservation.evidence_record_id == EvidenceRecord.id,
+        )
+        .where(EvidenceRecord.organisation_id == actor.organisation_id)
+    )
+    if document_id is not None:
+        stmt = stmt.where(EvidenceRecord.document_id == document_id)
+    if review_status:
+        stmt = stmt.where(
+            MaterialPropertyObservation.observation_status == review_status
+        )
+    if search:
+        pattern = f"%{search.strip()}%"
+        stmt = stmt.where(
+            EvidenceRecord.source_text.ilike(pattern)
+            | IndustrialDocument.original_filename.ilike(pattern)
+            | ExtractedProperty.property_name.ilike(pattern)
+            | ExtractedMaterial.material_name.ilike(pattern)
+        )
+
+    total = (
+        session.scalar(select(func.count()).select_from(stmt.subquery())) or 0
+    )
+    rows = session.execute(
+        stmt.order_by(EvidenceRecord.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+
+    items = []
+    for (
+        ev,
+        filename,
+        prop_name,
+        raw_val,
+        raw_unit,
+        canonical_prop,
+        mat_name,
+        obs_id,
+        obs_status,
+        profile_id,
+    ) in rows:
+        items.append(
+            {
+                "id": str(ev.id),
+                "document_id": str(ev.document_id),
+                "document_filename": filename,
+                "extraction_result_id": str(ev.extraction_result_id),
+                "evidence_type": ev.evidence_type.value
+                if hasattr(ev.evidence_type, "value")
+                else str(ev.evidence_type),
+                "page_number": ev.page_number,
+                "table_identifier": ev.table_identifier,
+                "source_text": ev.source_text,
+                "extraction_method": ev.extraction_method,
+                "extraction_confidence": ev.extraction_confidence,
+                "material_name": mat_name,
+                "property_name": prop_name,
+                "canonical_property": canonical_prop,
+                "raw_value": raw_val,
+                "raw_unit": raw_unit,
+                "observation_id": str(obs_id) if obs_id else None,
+                "observation_status": obs_status,
+                "profile_id": str(profile_id) if profile_id else None,
+                "created_at": ev.created_at.isoformat() if ev.created_at else None,
+            }
+        )
+
+    return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
 @router.get(

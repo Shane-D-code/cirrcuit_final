@@ -12,25 +12,73 @@ export default {
           
           // Typography
           text: 'var(--ink)',
-          primary: 'var(--ink)',
+          primary: 'var(--sage)',
           secondary: 'var(--ink-secondary)',
           muted: 'var(--muted)',
           
           // Deep/Dark
           deep: '#1A1A1A',
           
-          // Pastels
+          // Primary brand - Sage
+          sage: 'var(--sage)',
+          sageDark: 'var(--sage-dark)',
+          sageLight: 'var(--sage-light)',
+          sageLighter: 'var(--sage-lighter)',
+
+          // Soft Pink
+          pink: 'var(--pink)',
+          pinkDark: 'var(--pink-dark)',
+          pinkLight: 'var(--pink-light)',
+          pinkLighter: 'var(--pink-lighter)',
+
+          // Cyan
+          cyan: 'var(--cyan)',
+          cyanDark: 'var(--cyan-dark)',
+          cyanLight: 'var(--cyan-light)',
+          cyanLighter: 'var(--cyan-lighter)',
+
+          // Warm Amber
+          amber: 'var(--amber)',
+          amberDark: 'var(--amber-dark)',
+          amberLight: 'var(--amber-light)',
+          amberLighter: 'var(--amber-lighter)',
+
+          // Dusty Blue
+          dustyBlue: 'var(--dusty-blue)',
+          dustyBlueDark: 'var(--dusty-blue-dark)',
+          dustyBlueLight: 'var(--dusty-blue-light)',
+          dustyBlueLighter: 'var(--dusty-blue-lighter)',
+
+          // Terracotta
+          terracotta: 'var(--terracotta)',
+          terracottaDark: 'var(--terracotta-dark)',
+          terracottaLight: 'var(--terracotta-light)',
+          terracottaLighter: 'var(--terracotta-lighter)',
+
+          // Brand aliases
           accent: 'var(--sage)',
           light: 'var(--pink)',
           info: 'var(--cyan)',
-          
+          ink: 'var(--ink)',
+          faint: 'var(--muted-light)',
+          raised: 'var(--paper-warm)',
+          void: 'var(--paper)',
+          borderStrong: 'var(--border)',
+          emerald: 'var(--sage)',
+          lime: 'var(--sage)',
+
           // Borders
           border: 'var(--border)',
           borderSoft: 'var(--border-soft)',
-          
+
           // Semantic
           moss: 'var(--success)',
-          error: 'var(--danger)',
+          success: 'var(--success)',
+          successLight: 'var(--success-light)',
+          warning: 'var(--warning)',
+          warningLight: 'var(--warning-light)',
+          error: 'var(--error)',
+          errorLight: 'var(--error-light)',
           neutral: 'var(--muted)',
         },
       },
@@ -129,11 +177,11 @@ export default {
   },
   safelist: [
     {
-      pattern: /^(bg|border|text|ring|focus-visible:ring)-(circuit)-(info|primary|secondary|accent|moss|error|surface|deep|light|muted|border|borderSoft|text)(\/\d+)?$/,
+      pattern: /^(bg|border|text|ring|focus-visible:ring|divide)-(circuit)-(sage|sage-dark|sage-light|sage-lighter|pink|pink-dark|pink-light|pink-lighter|cyan|cyan-dark|cyan-light|cyan-lighter|amber|amber-dark|amber-light|amber-lighter|dusty-blue|dusty-blue-dark|dusty-blue-light|dusty-blue-lighter|terracotta|terracotta-dark|terracotta-light|terracotta-lighter|accent|light|info|primary|secondary|muted|moss|success|success-light|warning|warning-light|error|error-light|neutral|surface|deep|border|borderSoft|card|text)(\/\d+)?$/,
       variants: ['hover', 'focus', 'focus-visible', 'active', 'disabled', 'group-hover'],
     },
     {
-      pattern: /^(badge|feature-card|graph-paper)-(sage|pink|cyan|neutral|ivory)$/,
+      pattern: /^(badge|feature-card|graph-paper)-(sage|pink|cyan|amber|dusty-blue|terracotta|neutral|ivory)$/,
     },
   ],
   plugins: [],

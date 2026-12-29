@@ -392,7 +392,7 @@ export function CytoscapeGraphExplorer() {
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-3 border-b border-circuit-border/60 px-3 py-2 bg-circuit-surface/50 shrink-0">
         <div className="flex items-center gap-2 shrink-0">
-          <Network className="h-3.5 w-3.5 text-circuit-emerald" aria-hidden="true" />
+          <Network className="h-3.5 w-3.5 text-circuit-sage-dark" aria-hidden="true" />
           <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-circuit-text">
             Knowledge Graph Explorer
           </h3>
@@ -468,7 +468,7 @@ export function CytoscapeGraphExplorer() {
       <div className="flex-1 relative overflow-hidden bg-[#0f172a]">
         <div ref={containerRef} className="absolute inset-0" />
         {selectedNode && (
-          <div className="absolute top-4 left-4 z-10 flex items-center gap-2 px-3 py-2 rounded-lg border border-circuit-emerald/50 bg-circuit-emerald/[0.1] text-xs text-emerald-100">
+          <div className="absolute top-4 left-4 z-10 flex items-center gap-2 px-3 py-2 rounded-lg border border-circuit-sage/30 bg-circuit-sage-light text-xs text-circuit-sage-dark">
             <Microscope className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="font-medium">{selectedNode.display_name}</span>
             <Badge variant="cyan">

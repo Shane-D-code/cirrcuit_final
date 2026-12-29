@@ -7,10 +7,10 @@ export function NotFoundPage() {
   return (
     <PageContainer>
       <Card className="mx-auto mt-10 max-w-xl p-8 text-center sm:p-12">
-        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-circuit-border-strong bg-circuit-raised text-circuit-muted">
+        <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-circuit-sage bg-circuit-sage/10 text-circuit-sage-dark">
           <Compass className="h-5 w-5" aria-hidden="true" />
         </span>
-        <p className="mt-6 font-mono text-xs uppercase tracking-[0.2em] text-circuit-emerald">
+        <p className="mt-6 font-mono text-xs uppercase tracking-[0.2em] text-circuit-sage-dark">
           404 · Off the network
         </p>
         <h2 className="mt-3 text-2xl font-semibold tracking-tight text-circuit-text">
@@ -22,7 +22,7 @@ export function NotFoundPage() {
         </p>
         <Link
           to="/"
-          className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg border border-circuit-border-strong bg-circuit-raised/70 px-4 text-sm font-medium text-circuit-text transition-colors hover:border-circuit-emerald/50 hover:bg-circuit-overlay focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/30"
+          className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg border border-circuit-border bg-circuit-surface/60 px-4 text-sm font-medium text-circuit-text transition-colors hover:border-circuit-sage hover:bg-circuit-sage/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-sage/20"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to overview

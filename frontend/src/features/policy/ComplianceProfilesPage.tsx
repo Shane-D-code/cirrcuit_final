@@ -55,8 +55,8 @@ export function ComplianceProfilesPage() {
           onClick={() => setActiveTab('org')}
           className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
             activeTab === 'org'
-              ? 'bg-emerald-500 text-white'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              ? 'bg-circuit-sage text-circuit-ink'
+              : 'bg-circuit-surface text-circuit-muted hover:bg-circuit-surface/60'
           }`}
         >
           Organisation Profiles
@@ -65,8 +65,8 @@ export function ComplianceProfilesPage() {
           onClick={() => setActiveTab('facility')}
           className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors ${
             activeTab === 'facility'
-              ? 'bg-emerald-500 text-white'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              ? 'bg-circuit-sage text-circuit-ink'
+              : 'bg-circuit-surface text-circuit-muted hover:bg-circuit-surface/60'
           }`}
         >
           Facility Profiles

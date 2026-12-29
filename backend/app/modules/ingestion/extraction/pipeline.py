@@ -214,6 +214,13 @@ class ExtractionPipeline:
 
     def extract_semantic(self, package: ExtractionPackage) -> None:
         """Stage 5: Semantic extraction over normalised text."""
+        # OCR fallback updates the page representations after format extraction.
+        # Rebuild the semantic input from those pages so scanned PDFs are not
+        # silently treated as empty documents (the native extractor's
+        # ``full_text`` is empty for image-only PDFs).
+        package.full_text = "\n\n".join(
+            page.text for page in package.pages if page.text.strip()
+        )
         normalised = normalise_text(package.full_text)
         semantic_result = self._semantic_extractor.extract(
             normalised.normalised,

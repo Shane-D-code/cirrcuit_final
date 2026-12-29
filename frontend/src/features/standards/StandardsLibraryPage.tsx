@@ -107,7 +107,7 @@ export function StandardsLibraryPage() {
                   {standards.length} standard{standards.length !== 1 ? 's' : ''}
                 </p>
               </div>
-              <Button onClick={() => navigate('/standards/new')} className="hidden sm:inline-flex">
+              <Button onClick={() => navigate('/compliance/standards/new')} className="hidden sm:inline-flex">
                 <Plus className="h-4 w-4 mr-2" aria-hidden="true" />
                 Create standard
               </Button>
@@ -159,6 +159,7 @@ export function StandardsLibraryPage() {
                 ]}
                 data={standards}
                 getRowKey={(row) => (row as { id: string }).id}
+                onRowClick={(row) => navigate(`/compliance/standards/${(row as { id: string }).id}`)}
                 emptyIcon={FileText}
                 emptyTitle="No standards"
                 emptyDescription="No standards match your filters. Create one or broaden your search."
@@ -176,7 +177,7 @@ export function StandardsLibraryPage() {
             title="No standards"
             description="Add a governing standard to back your application requirements and suitability assessments."
             action={
-              <Button onClick={() => navigate('/standards/new')}>
+              <Button onClick={() => navigate('/compliance/standards/new')}>
                 Create standard
               </Button>
             }

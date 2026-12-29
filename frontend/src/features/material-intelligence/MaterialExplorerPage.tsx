@@ -181,6 +181,7 @@ export function MaterialExplorerPage() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Materials & Resources"
+        accent="sage"
         title="Material Explorer"
         description={
           "Search canonical material concepts, browse categories, view profiles and metadata, create and edit profile metadata, inspect scientific properties, evidence, completeness and statistical variability."

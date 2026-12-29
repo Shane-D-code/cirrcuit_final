@@ -159,23 +159,40 @@ export function ResourcesPage() {
 
       {downloadError && <Alert variant="error">{downloadError}</Alert>}
 
-      <Card className="overflow-hidden">
-        <DocumentUploadZone onDocumentUploaded={handleDocumentUploaded} />
-      </Card>
+      {/* ============ DOCUMENT INTAKE (UPLOAD) ============ */}
+      <section aria-label="Document intake">
+        <div className="mb-6">
+          <h2 className="text-sm font-semibold tracking-tight text-circuit-text">
+            Document intake
+          </h2>
+          <p className="mt-1 text-sm text-circuit-muted">
+            Upload PDF, DOCX, XLSX or CSV files. Each file is registered, checksummed,
+            and queued for ingestion processing.
+          </p>
+        </div>
+        <Card className="overflow-hidden">
+          <DocumentUploadZone onDocumentUploaded={handleDocumentUploaded} />
+        </Card>
+      </section>
 
-      <div className="mt-8">
-        <h3 className="text-sm font-semibold text-circuit-text mb-3">
-          Document library ({total})
-        </h3>
-        <DocumentLibrary
-          documents={documents}
-          onDownload={handleDownload}
-          onArchive={handleArchive}
-          onDelete={handleDelete}
-          onSelect={setSelectedDocumentId}
-          isLoading={documentsQuery.isLoading}
-        />
-      </div>
+      {/* ============ DOCUMENT LIBRARY ============ */}
+      <section className="mt-12" aria-label="Document library">
+        <div className="mb-4">
+          <h3 className="text-sm font-semibold text-circuit-text">
+            Document library ({total})
+          </h3>
+        </div>
+        <Card className="overflow-hidden">
+          <DocumentLibrary
+            documents={documents}
+            onDownload={handleDownload}
+            onArchive={handleArchive}
+            onDelete={handleDelete}
+            onSelect={setSelectedDocumentId}
+            isLoading={documentsQuery.isLoading}
+          />
+        </Card>
+      </section>
 
       {selectedDocument && (
         <DocumentDetailsPanel

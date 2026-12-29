@@ -172,6 +172,29 @@ class IngestionJobRunner:
                             skip_auth=True,
                         )
                         self._advance_stage(job, "PERSIST_EXTRACTION", 99)
+                        if extraction_result is not None:
+                            try:
+                                from app.modules.ingestion.services.extraction_observation_bridge import (
+                                    ExtractionObservationBridge,
+                                )
+
+                                bridge = ExtractionObservationBridge(
+                                    self._session,
+                                    organisation_id=job.organisation_id,
+                                )
+                                bridge.materialize_extraction(
+                                    extraction_result.id,
+                                    promote_all=False,
+                                )
+                            except Exception:
+                                logger.exception(
+                                    "ingestion_job_bridge_degraded",
+                                    extra={
+                                        "event": "ingestion_job_bridge_degraded",
+                                        "job_id": str(job.id),
+                                        "document_id": str(document.id),
+                                    },
+                                )
                     except Exception:
                         logger.exception(
                             "ingestion_job_extraction_degraded",
@@ -223,6 +246,23 @@ class IngestionJobRunner:
                         "job_id": str(job.id),
                         "duration_ms": duration_ms,
                         "attempt_count": job.attempt_count,
+                        "extraction_result_id": (
+                            str(extraction_result.id) if extraction_result else None
+                        ),
+                    },
+                )
+                from app.core.realtime import emit_outbox_and_realtime
+
+                emit_outbox_and_realtime(
+                    self._session,
+                    organisation_id=job.organisation_id,
+                    event_type="document.completed",
+                    aggregate_type="industrial_document",
+                    aggregate_id=document.id,
+                    payload={
+                        "document_id": str(document.id),
+                        "job_id": str(job.id),
+                        "status": final_processing.value,
                         "extraction_result_id": (
                             str(extraction_result.id) if extraction_result else None
                         ),

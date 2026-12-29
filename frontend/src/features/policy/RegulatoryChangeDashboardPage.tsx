@@ -18,10 +18,10 @@ export function RegulatoryChangeDashboardPage() {
   }, []);
 
   const CLASS_BADGES: Record<string, string> = {
-    CONFIRMED_IMPACT: 'bg-red-100 text-red-800',
-    POTENTIAL_IMPACT: 'bg-orange-100 text-orange-800',
-    REQUIRES_REVIEW: 'bg-yellow-100 text-yellow-800',
-    NO_IDENTIFIED_IMPACT: 'bg-green-100 text-green-800',
+    CONFIRMED_IMPACT: 'bg-circuit-error-light text-circuit-error',
+    POTENTIAL_IMPACT: 'bg-circuit-amber-light text-circuit-amber-dark',
+    REQUIRES_REVIEW: 'bg-circuit-amber-light text-circuit-amber-dark',
+    NO_IDENTIFIED_IMPACT: 'bg-circuit-sage-light text-circuit-sage-dark',
   };
 
   if (loading) {
@@ -33,6 +33,7 @@ export function RegulatoryChangeDashboardPage() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Policy Intelligence"
+        accent="amber"
         title="Regulatory Change Dashboard"
         description={
           "Monitor regulatory updates, compare versions and understand their " +

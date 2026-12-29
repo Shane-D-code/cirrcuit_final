@@ -14,6 +14,7 @@ export function StandardsWorkspace() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Standards intelligence"
+        accent="amber"
         title="Standards library"
         description={
           "Browse governing standards, their editions and clauses. Unverified clauses are never presented as authoritative published requirements."

@@ -141,7 +141,7 @@ export function LoginPage() {
         New to CIRCUIT?{' '}
         <Link
           to="/register"
-          className="font-medium text-circuit-lime underline-offset-4 transition-colors hover:text-lime-200 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-lime/40"
+          className="font-medium text-circuit-sage-dark underline-offset-4 transition-colors hover:text-circuit-sage-dark hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-sage/40"
         >
           Create an organisation account
         </Link>

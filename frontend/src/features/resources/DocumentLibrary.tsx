@@ -76,16 +76,16 @@ export function DocumentLibrary({
 
   if (documents.length === 0) {
     return (
-      <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center">
-        <span className="flex h-12 w-12 items-center justify-center rounded-full border border-circuit-border bg-circuit-surface text-circuit-secondary">
-          <FileText className="h-5 w-5" aria-hidden="true" />
+      <div className="flex min-h-[200px] flex-col items-center justify-center px-6 py-8 text-center">
+        <span className="flex h-10 w-10 items-center justify-center rounded-full border border-circuit-border bg-circuit-surface text-circuit-secondary">
+          <FileText className="h-4 w-4" aria-hidden="true" />
         </span>
         <h3 className="mt-3 text-base font-semibold tracking-tight text-circuit-text">
           No documents yet
         </h3>
         <p className="mt-1 max-w-sm text-sm leading-relaxed text-circuit-secondary">
-          Upload your first industrial document with the Document intake panel to begin
-          building material intelligence.
+          Upload your first industrial document with the Document intake panel above to
+          begin building material intelligence.
         </p>
       </div>
     );

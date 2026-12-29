@@ -10,6 +10,7 @@ import {
   Network,
   RefreshCw,
   Shield,
+  TrendingUp,
   Upload,
 } from 'lucide-react';
 import { useAuditEvents } from '@/hooks/useAuditEvents';
@@ -26,6 +27,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { useAuthStore } from '@/stores/authStore';
 import { formatTimeAgo } from '@/utils/format';
+import { cn } from '@/utils/cn';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
 const METRIC_ICONS = {
@@ -36,7 +38,61 @@ const METRIC_ICONS = {
   publishedStandards: FileText,
   reportsGenerated: FileText,
   pendingEvidenceReviews: Shield,
+} as const;
+
+/** Organisation overview card accent colours (per visual identity spec). */
+const METRIC_COLOURS: Record<string, 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta'> = {
+  totalResources: 'sage',          // Resources
+  registeredFacilities: 'cyan',    // Facilities
+  materialProfiles: 'terracotta',  // Material profiles
+  assessments: 'pink',             // Assessments
+  publishedStandards: 'dusty-blue',
+  reportsGenerated: 'amber',
+  pendingEvidenceReviews: 'sage',
 };
+
+const CAPABILITIES = [
+  {
+    color: 'sage' as const,
+    icon: Layers,
+    title: 'Material Explorer',
+    description: 'Browse canonical material identities, view profiles and metadata.',
+    to: '/materials/explorer',
+    label: 'Explore materials',
+  },
+  {
+    color: 'cyan' as const,
+    icon: ClipboardList,
+    title: 'Suitability Assessment',
+    description: 'Evaluate materials against application requirements and governing standards.',
+    to: '/materials/assessments/new',
+    label: 'Start assessment',
+  },
+  {
+    color: 'pink' as const,
+    icon: TrendingUp,
+    title: 'Industrial Exchange',
+    description: 'Discover supply and demand opportunities, predictive matching and recovery pathways.',
+    to: '/exchange/opportunities',
+    label: 'Browse opportunities',
+  },
+  {
+    color: 'amber' as const,
+    icon: Shield,
+    title: 'Compliance Intelligence',
+    description: 'Verify governing standards, editions and clause requirements.',
+    to: '/compliance/standards/library',
+    label: 'Review standards',
+  },
+  {
+    color: 'dusty-blue' as const,
+    icon: Network,
+    title: 'Network',
+    description: 'Map facilities, processes and resource flows across your network.',
+    to: '/network/summary',
+    label: 'Open network',
+  },
+] as const;
 
 export function OverviewPage() {
   const user = useAuthStore((state) => state.user);
@@ -56,31 +112,37 @@ export function OverviewPage() {
     {
       label: 'Upload',
       description: 'Ingest technical PDFs, sheets or lab CSVs.',
+      color: 'sage',
       status: hasDocs ? 'completed' : 'active',
     },
     {
       label: 'Extract',
       description: 'Parse materials, properties and source citations.',
+      color: 'cyan',
       status: hasDocs ? (hasProfiles ? 'completed' : 'active') : 'pending',
     },
     {
       label: 'Characterise',
       description: 'Resolve material identities and normalise units.',
+      color: 'terracotta',
       status: hasProfiles ? (hasAssessments ? 'completed' : 'active') : 'pending',
     },
     {
       label: 'Assess',
       description: 'Evaluate suitability against application limits.',
+      color: 'pink',
       status: hasAssessments ? 'completed' : hasProfiles ? 'active' : 'pending',
     },
     {
       label: 'Check Standards',
       description: 'Verify governing editions and clause requirements.',
+      color: 'amber',
       status: hasStandards ? 'completed' : 'pending',
     },
     {
       label: 'Report',
       description: 'Export reproducible evidence-backed PDFs.',
+      color: 'dusty-blue',
       status: hasReports ? 'completed' : hasAssessments ? 'active' : 'pending',
     },
   ];
@@ -90,7 +152,7 @@ export function OverviewPage() {
     label: string;
     actor: string;
     time: string;
-    status: 'completed' | 'pending' | 'error';
+    status: 'completed' | 'pending' | 'review' | 'error';
   }> =
     activityQuery.data?.map((event) => ({
       id: event.id,
@@ -113,10 +175,18 @@ export function OverviewPage() {
       status:
         event.action.includes('failed') || event.action.includes('rejected')
           ? 'error'
-          : event.action.includes('created') || event.action.includes('login')
-            ? 'completed'
-            : 'pending',
+          : event.action.includes('review')
+            ? 'review'
+            : event.action.includes('created') || event.action.includes('login')
+              ? 'completed'
+              : 'pending',
     })) ?? [];
+
+  const categoryIconColour: Record<string, 'sage' | 'pink' | 'amber'> = {
+    'Document ingestion': 'sage',
+    Assessment: 'pink',
+    'Standards review': 'amber',
+  };
 
   return (
     <div className="space-y-8">
@@ -151,12 +221,12 @@ export function OverviewPage() {
         accent="sage"
       />
 
-      {/* Key Metrics Section */}
+      {/* Key Metrics Section - Organisation overview cards */}
       <section aria-label="Key operational metrics">
         <div className="flex items-center justify-between gap-4 mb-6">
           <div className="space-y-1">
             <p className="eyebrow">Organisation Overview</p>
-            <span className="section-rule-sage bg-circuit-accent" aria-hidden="true" />
+            <span className="section-rule-sage bg-circuit-sage" aria-hidden="true" />
           </div>
           <Button
             variant="secondary"
@@ -170,104 +240,83 @@ export function OverviewPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {Object.entries(metrics).map(([key, metric]) => (
-            <MetricCard
-              key={key}
-              label={metric.label}
-              value={metric.value}
-              to={metric.to}
-              icon={METRIC_ICONS[key as keyof typeof METRIC_ICONS]}
-              emptyMessage="No records yet"
-            />
-          ))}
+          {Object.entries(metrics).map(([key, metric]) => {
+            const color = METRIC_COLOURS[key];
+            return (
+              <MetricCard
+                key={key}
+                label={metric.label}
+                value={metric.value}
+                to={metric.to}
+                icon={METRIC_ICONS[key as keyof typeof METRIC_ICONS]}
+                color={color}
+                emptyMessage="No records yet"
+                className={cn(
+                  'border-t-2',
+                  `border-circuit-${color}`,
+                  'pt-4',
+                )}
+              />
+            );
+          })}
         </div>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* Editorial Feature Cards */}
+        {/* Editorial Feature Cards - Explore capabilities */}
         <section aria-label="Key capabilities">
           <div className="space-y-1">
             <p className="eyebrow">Explore Capabilities</p>
-            <span className="section-rule-pink bg-circuit-light" aria-hidden="true" />
+            <span className="section-rule-pink bg-circuit-pink" aria-hidden="true" />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-1">
-            <Card className="feature-card-sage p-6">
-              <div className="flex items-start gap-3">
-                <Layers className="h-6 w-6 text-circuit-accent" aria-hidden="true" />
-                <div>
-                  <h3 className="font-display text-lg font-medium text-circuit-text mb-1">
-                    Material Explorer
-                  </h3>
-                  <p className="text-sm text-circuit-secondary">
-                    Browse canonical material identities, view profiles and
-                    metadata.
-                  </p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate('/materials/explorer')}
-              >
-                Explore materials
-                <ArrowRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
-              </Button>
-            </Card>
-
-            <Card className="feature-card-pink p-6">
-              <div className="flex items-start gap-3">
-                <ClipboardList className="h-6 w-6 text-circuit-accent" aria-hidden="true" />
-                <div>
-                  <h3 className="font-display text-lg font-medium text-circuit-text mb-1">
-                    Suitability Assessment
-                  </h3>
-                  <p className="text-sm text-circuit-secondary">
-                    Evaluate materials against application requirements and
-                    governing standards.
-                  </p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate('/materials/assessments/new')}
-              >
-                Start assessment
-                <ArrowRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
-              </Button>
-            </Card>
-
-            <Card className="feature-card-cyan p-6">
-              <div className="flex items-start gap-3">
-                <Network className="h-6 w-6 text-circuit-accent" aria-hidden="true" />
-                <div>
-                  <h3 className="font-display text-lg font-medium text-circuit-text mb-1">
-                    Industrial Exchange
-                  </h3>
-                  <p className="text-sm text-circuit-secondary">
-                    Discover supply and demand opportunities, predictive
-                    matching and recovery pathways.
-                  </p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => navigate('/exchange/opportunities')}
-              >
-                Browse opportunities
-                <ArrowRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
-              </Button>
-            </Card>
+            {CAPABILITIES.map((capability) => {
+              const Icon = capability.icon;
+              return (
+                <Card
+                  key={capability.title}
+                  variant={capability.color}
+                  className={cn(
+                    'p-6',
+                    'border-t-2 border-circuit-border pt-4',
+                  )}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-circuit-${capability.color} bg-circuit-${capability.color}-light`}>
+                      <Icon
+                        className={`h-5 w-5 text-circuit-${capability.color}-dark`}
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <div>
+                      <h3 className="font-display text-lg font-medium text-circuit-text mb-1">
+                        {capability.title}
+                      </h3>
+                      <p className="text-sm text-circuit-secondary">
+                        {capability.description}
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate(capability.to)}
+                  >
+                    {capability.label}
+                    <ArrowRight className="h-3.5 w-3.5 ml-1" aria-hidden="true" />
+                  </Button>
+                </Card>
+              );
+            })}
           </div>
         </section>
 
-        {/* Editorial Split Section - Workflow */}
+        {/* Editorial Split Section - Engineering journey */}
         <section aria-label="Core workflow">
           <div className="space-y-1">
             <p className="eyebrow">Engineering Journey</p>
-            <span className="section-rule-cyan bg-circuit-info" aria-hidden="true" />
+            <span className="section-rule-sage bg-circuit-sage" aria-hidden="true" />
           </div>
 
           <Card className="p-8">
@@ -278,53 +327,20 @@ export function OverviewPage() {
               Track your material through every stage. Each step creates auditable evidence you can rely on.
             </p>
 
-            {/* Horizontal workflow on desktop, vertical on mobile */}
-            <div className="hidden md:flex items-center justify-between gap-4 mb-6">
-              {workflowSteps.map((step, idx) => (
-                <div key={step.label} className="flex-1 relative">
-                  <div className="flex flex-col items-center text-center">
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-full border-2 mb-3 ${
-                      step.status === 'completed' 
-                        ? 'bg-circuit-accent border-circuit-accent text-circuit-surface' 
-                        : step.status === 'active'
-                        ? 'bg-circuit-surface border-circuit-accent text-circuit-accent'
-                        : 'bg-circuit-surface border-circuit-border text-circuit-secondary'
-                    }`}>
-                      <span className="font-mono text-sm font-semibold">{idx + 1}</span>
-                    </div>
-                    <h3 className="font-sans text-sm font-semibold text-circuit-text mb-1">
-                      {step.label}
-                    </h3>
-                    <p className="text-xs text-circuit-secondary leading-relaxed">
-                      {step.description}
-                    </p>
-                  </div>
-                  {idx < workflowSteps.length - 1 && (
-                    <div className={`absolute top-5 left-[calc(50%+20px)] right-[calc(-50%+20px)] h-0.5 ${
-                      step.status === 'completed' ? 'bg-circuit-accent' : 'bg-circuit-border'
-                    }`} />
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Mobile vertical stepper */}
-            <div className="md:hidden">
-              <Stepper steps={workflowSteps} />
-            </div>
+            <Stepper steps={workflowSteps} />
           </Card>
         </section>
       </div>
 
-      {/* Action Queue & Recent Activity */}
+      {/* Action Queue and Recent Activity */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="p-6 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="space-y-1">
               <p className="eyebrow">Action Queue</p>
-              <span className="section-rule-sage bg-circuit-accent" aria-hidden="true" />
+              <span className="section-rule-sage bg-circuit-sage" aria-hidden="true" />
             </div>
-            <AlertCircle className="h-4 w-4 text-circuit-accent" aria-hidden="true" />
+            <AlertCircle className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
           </div>
 
           {isLoading ? (
@@ -333,35 +349,50 @@ export function OverviewPage() {
             <EmptyState
               compact
               icon={ClipboardList}
+              color="sage"
               title="No pending action items"
               description="Failed ingestion jobs, assessments requiring technical review, and unverified standards will appear here."
             />
           ) : (
             <ul className="divide-y divide-circuit-border/60">
-              {actionItems.map((item) => (
-                <li key={item.id} className="py-3 first:pt-0 last:pb-0">
-                  <Link
-                    to={item.to}
-                    className="group flex items-center justify-between gap-3 rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-circuit-surface"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-circuit-secondary">
-                        {item.category}
-                      </p>
-                      <p className="text-sm font-medium text-circuit-text truncate group-hover:text-circuit-primary">
-                        {item.title}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <StatusBadge status={item.status} />
-                      <ArrowRight
-                        className="h-3.5 w-3.5 text-circuit-secondary group-hover:text-circuit-primary"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  </Link>
-                </li>
-              ))}
+              {actionItems.map((item) => {
+                const catColor = categoryIconColour[item.category] ?? 'sage';
+                return (
+                  <li key={item.id} className="py-3 first:pt-0 last:pb-0">
+                    <Link
+                      to={item.to}
+                      className="group flex items-center justify-between gap-3 rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-circuit-surface"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-circuit-secondary">
+                          {item.category}
+                        </p>
+                        <p className="text-sm font-medium text-circuit-text truncate group-hover:text-circuit-primary">
+                          {item.title}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={cn(
+                            'flex h-5 w-5 shrink-0 items-center justify-center rounded border',
+                            `border-circuit-${catColor} bg-circuit-${catColor}-light`,
+                          )}
+                          aria-hidden="true"
+                        >
+                          <DocumentIcon
+                            className={`h-2.5 w-2.5 text-circuit-${catColor}-dark`}
+                          />
+                        </span>
+                        <StatusBadge status={item.status} />
+                        <ArrowRight
+                          className="h-3.5 w-3.5 text-circuit-secondary group-hover:text-circuit-primary"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Card>
@@ -370,7 +401,7 @@ export function OverviewPage() {
           <div className="flex items-center justify-between gap-2 mb-4">
             <div className="space-y-1">
               <p className="eyebrow">Recent Activity</p>
-              <span className="section-rule-pink bg-circuit-light" aria-hidden="true" />
+              <span className="section-rule-pink bg-circuit-pink" aria-hidden="true" />
             </div>
             <Button
               variant="ghost"
@@ -391,6 +422,7 @@ export function OverviewPage() {
             <EmptyState
               compact
               icon={ClipboardList}
+              color="pink"
               title="No activity recorded yet"
               description="Sign-ins, document uploads and assessments will appear here as your organisation uses CIRCUIT."
             />
@@ -402,3 +434,20 @@ export function OverviewPage() {
     </div>
   );
 }
+
+const DocumentIcon = ({ className }: { className?: string }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+    aria-hidden="true"
+  >
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+    <polyline points="14 2 14 8 20 8" />
+  </svg>
+);

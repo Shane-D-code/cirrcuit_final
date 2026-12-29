@@ -13,7 +13,9 @@ export type BadgeTone =
   | 'lime'
   | 'cyan'
   | 'amber'
-  | 'danger';
+  | 'danger'
+  | 'error'
+  | 'muted';
 
 export const PROFILE_TYPE_LABELS: Record<ProfileType, string> = {
   GLOBAL_REFERENCE: 'Global Reference',
@@ -82,27 +84,27 @@ export const COMPARISON_OUTCOME_META: Record<ComparabilityOutcome, OutcomeMeta> 
   DIRECTLY_COMPARABLE: {
     label: 'Directly comparable',
     tone: 'emerald',
-    accentClass: 'border-circuit-emerald/35 bg-circuit-emerald/[0.07] text-emerald-200',
+    accentClass: 'border-circuit-sage/35 bg-circuit-sage-light text-circuit-sage-dark',
   },
   COMPARABLE_AFTER_CONVERSION: {
     label: 'Comparable after conversion',
     tone: 'cyan',
-    accentClass: 'border-circuit-cyan/35 bg-circuit-cyan/[0.07] text-cyan-100',
+    accentClass: 'border-circuit-cyan/35 bg-circuit-cyan-light text-circuit-cyan-dark',
   },
   CONDITIONALLY_COMPARABLE: {
     label: 'Conditionally comparable',
     tone: 'amber',
-    accentClass: 'border-circuit-amber/35 bg-circuit-amber/[0.08] text-amber-100',
+    accentClass: 'border-circuit-amber/35 bg-circuit-amber-light text-circuit-amber-dark',
   },
   NOT_COMPARABLE: {
     label: 'Not comparable',
-    tone: 'danger',
-    accentClass: 'border-circuit-danger/35 bg-circuit-danger/[0.08] text-red-200',
+    tone: 'error',
+    accentClass: 'border-circuit-error/35 bg-circuit-error-light text-circuit-error',
   },
   INSUFFICIENT_INFORMATION: {
     label: 'Insufficient information',
-    tone: 'neutral',
-    accentClass: 'border-circuit-border-strong bg-circuit-raised/60 text-circuit-muted',
+    tone: 'muted',
+    accentClass: 'border-circuit-border bg-circuit-surface text-circuit-muted',
   },
 };
 
@@ -112,8 +114,8 @@ export function comparisonOutcomeMeta(
   return (
     COMPARISON_OUTCOME_META[outcome] ?? {
       label: outcome.replace(/_/g, ' '),
-      tone: 'neutral',
-      accentClass: 'border-circuit-border-strong bg-circuit-raised/60 text-circuit-muted',
+      tone: 'muted',
+      accentClass: 'border-circuit-border bg-circuit-surface text-circuit-muted',
     }
   );
 }

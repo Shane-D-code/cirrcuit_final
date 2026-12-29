@@ -97,6 +97,7 @@ class IndustrialProcessService:
             version_number=1,
             actor_user_id=actor_user_id,
         )
+        self._session.commit()
         return process
 
     def get_process(self, process_id: UUID, organisation_id: UUID) -> IndustrialProcess:
@@ -165,12 +166,14 @@ class IndustrialProcessService:
                 if description is not None:
                     node.description = description
                 node.updated_at = datetime.now(UTC)
+            self._session.commit()
 
         return process
 
     def delete_process(self, *, process_id: UUID, organisation_id: UUID) -> None:
         process = self.get_process(process_id, organisation_id)
         self._processes.delete(process)
+        self._session.commit()
 
     def _record_version(
         self,

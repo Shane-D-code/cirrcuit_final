@@ -29,6 +29,7 @@ from app.modules.knowledge_graph.schemas.common import (
 from app.modules.knowledge_graph.schemas.facility import (
     FacilityCreate,
     FacilityRead,
+    FacilityUpdate,
 )
 from app.modules.knowledge_graph.schemas.graph_node import (
     GraphNodeCreate,
@@ -444,6 +445,40 @@ def get_facility(
 ) -> Any:
     service = FacilityService(session)
     return service.get_facility(facility_id, _org_id(current_user))
+
+
+@router.patch(
+    "/facilities/{facility_id}",
+    response_model=FacilityRead,
+    summary="Update a facility",
+)
+def update_facility(
+    *,
+    session: DbSession,
+    current_user: CurrentUser,
+    facility_id: UUID,
+    payload: FacilityUpdate,
+) -> Any:
+    _require_write_role(current_user)
+    service = FacilityService(session)
+    return service.update_facility(
+        facility_id=facility_id,
+        organisation_id=_org_id(current_user),
+        name=payload.name,
+        facility_type=payload.facility_type,
+        industrial_sector=payload.industrial_sector,
+        address=payload.address,
+        country=payload.country,
+        state=payload.state,
+        city=payload.city,
+        latitude=payload.latitude,
+        longitude=payload.longitude,
+        status=payload.status,
+        description=payload.description,
+        verification_status=payload.verification_status,
+        data_source=payload.data_source,
+        actor_user_id=current_user.id,
+    )
 
 
 @router.get(

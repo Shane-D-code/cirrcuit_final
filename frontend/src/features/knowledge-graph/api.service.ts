@@ -217,6 +217,17 @@ export const knowledgeGraphService = {
     return response.data;
   },
 
+  async updateFacility(
+    facilityId: string,
+    payload: Partial<CreateFacilityInput>,
+  ): Promise<FacilityRead> {
+    const response = await apiClient.patch<FacilityRead>(
+      `${BASE}/facilities/${facilityId}`,
+      payload,
+    );
+    return response.data;
+  },
+
   async listFacilities(
     filters?: KnowledgeGraphFilters & PaginationParams,
   ): Promise<FacilityRead[]> {

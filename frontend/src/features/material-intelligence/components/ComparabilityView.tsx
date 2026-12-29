@@ -71,7 +71,7 @@ function ObservationPreview({
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-circuit-faint">Normalised</dt>
-              <dd className="font-mono text-circuit-lime">
+              <dd className="font-mono text-circuit-sage-dark">
                 {formatMeasurement(
                   observation.normalised_value ?? observation.numeric_value,
                   observation.canonical_unit,
@@ -303,7 +303,7 @@ export function ComparabilityView({
         <div className="border-b border-circuit-border/80 px-4 py-4 sm:px-5">
           <p className="eyebrow">Property comparability</p>
           <h2 className="mt-1 flex items-center gap-2 text-base font-semibold tracking-tight text-circuit-text">
-            <ArrowLeftRight className="h-4 w-4 text-circuit-lime" aria-hidden="true" />
+            <ArrowLeftRight className="h-4 w-4 text-circuit-sage-dark" aria-hidden="true" />
             Comparability View
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-circuit-muted">
@@ -384,7 +384,7 @@ export function ComparabilityView({
               <label className="flex items-start gap-2 text-xs leading-relaxed text-circuit-muted">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-3.5 w-3.5 accent-circuit-lime"
+                  className="mt-0.5 h-3.5 w-3.5"
                   checked={allowUnitConversion}
                   onChange={(event) => setAllowUnitConversion(event.target.checked)}
                 />
@@ -398,7 +398,7 @@ export function ComparabilityView({
               <label className="flex items-start gap-2 text-xs leading-relaxed text-circuit-muted">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-3.5 w-3.5 accent-circuit-lime"
+                  className="mt-0.5 h-3.5 w-3.5"
                   checked={requireSameBasis}
                   onChange={(event) => setRequireSameBasis(event.target.checked)}
                 />
@@ -412,7 +412,7 @@ export function ComparabilityView({
               <label className="flex items-start gap-2 text-xs leading-relaxed text-circuit-muted">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-3.5 w-3.5 accent-circuit-lime"
+                  className="mt-0.5 h-3.5 w-3.5"
                   checked={allowDifferentConditions}
                   onChange={(event) =>
                     setAllowDifferentConditions(event.target.checked)

@@ -145,7 +145,7 @@ export function ReportsPage() {
                   <select
                     value={generateProfileId}
                     onChange={(e) => setGenerateProfileId(e.target.value)}
-                    className="w-full rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-circuit-emerald"
+                    className="w-full rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-circuit-sage"
                   >
                     <option value="">— Select a material profile —</option>
                     {profiles.map((p) => (
@@ -162,7 +162,7 @@ export function ReportsPage() {
                   <select
                     value={generateApplicationId}
                     onChange={(e) => setGenerateApplicationId(e.target.value)}
-                    className="w-full rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-circuit-emerald"
+                    className="w-full rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-circuit-sage"
                   >
                     <option value="">— Select an application —</option>
                     {applications.map((a) => (

@@ -1231,6 +1231,33 @@ def review_observation(
             "review_notes": effective_notes,
         },
     )
+    from app.core.realtime import emit_outbox_and_realtime
+
+    emit_outbox_and_realtime(
+        session,
+        organisation_id=current_user.organisation_id,
+        event_type="observation.reviewed",
+        aggregate_type="material_property_observation",
+        aggregate_id=observation.id,
+        payload={
+            "observation_id": str(observation.id),
+            "profile_id": str(observation.material_profile_id),
+            "previous_status": previous_status,
+            "new_status": new_status,
+        },
+    )
+    emit_outbox_and_realtime(
+        session,
+        organisation_id=current_user.organisation_id,
+        event_type="material.profile.updated",
+        aggregate_type="material_profile",
+        aggregate_id=observation.material_profile_id,
+        payload={
+            "profile_id": str(observation.material_profile_id),
+            "observation_id": str(observation.id),
+            "new_status": new_status,
+        },
+    )
     session.commit()
     return _serialize_observation(observation, session)
 

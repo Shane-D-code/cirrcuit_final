@@ -113,16 +113,16 @@ class StandardRepository:
 
     def create(self, standard: Standard) -> Standard:
         self._session.add(standard)
-        self._session.flush()
+        self._session.commit()
         return standard
 
     def update(self, standard: Standard) -> Standard:
-        self._session.flush()
+        self._session.commit()
         return standard
 
     def delete(self, standard: Standard) -> None:
         self._session.delete(standard)
-        self._session.flush()
+        self._session.commit()
 
     # ---- Editions ----
 
@@ -157,11 +157,11 @@ class StandardRepository:
 
     def create_edition(self, edition: StandardEdition) -> StandardEdition:
         self._session.add(edition)
-        self._session.flush()
+        self._session.commit()
         return edition
 
     def update_edition(self, edition: StandardEdition) -> StandardEdition:
-        self._session.flush()
+        self._session.commit()
         return edition
 
     # ---- Clauses ----
@@ -201,11 +201,11 @@ class StandardRepository:
 
     def create_clause(self, clause: StandardClause) -> StandardClause:
         self._session.add(clause)
-        self._session.flush()
+        self._session.commit()
         return clause
 
     def update_clause(self, clause: StandardClause) -> StandardClause:
-        self._session.flush()
+        self._session.commit()
         return clause
 
     # ---- Helpers ----

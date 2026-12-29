@@ -39,7 +39,7 @@ export function MobileBottomSheet({
       {/* Sheet */}
       <div className="relative flex-1 flex flex-col bg-circuit-surface border-t border-circuit-border shadow-panel transform transition-transform duration-300 translate-y-0">
         <div className="flex items-center justify-between px-4 py-3 border-b border-circuit-border">
-          <h2 className="text-[11px] font-mono font-medium uppercase tracking-tighter text-circuit-emerald">
+          <h2 className="text-[11px] font-mono font-medium uppercase tracking-tighter text-circuit-sage-dark">
             {selectedRelationship ? 'Relationship' : 'Node'}
           </h2>
           <button
@@ -59,7 +59,7 @@ export function MobileBottomSheet({
         </div>
         <div className="px-4 py-3 border-t border-circuit-border">
           <button
-            className="w-full flex items-center justify-center gap-2 text-sm font-medium text-circuit-emerald hover:text-emerald-300"
+            className="w-full flex items-center justify-center gap-2 text-sm font-medium text-circuit-sage-dark hover:text-circuit-sage-dark"
             onClick={onClose}
           >
             <ChevronUp className="h-4 w-4" /> Close details

@@ -16,9 +16,27 @@ interface EditorialHeroProps {
   actions?: EditorialHeroAction[];
   illustration?: React.ReactNode;
   meta?: string;
-  /** Section accent colour: 'sage' | 'pink' | 'cyan' */
-  accent?: 'sage' | 'pink' | 'cyan';
+  /** Section accent colour: 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta' */
+  accent?: 'sage' | 'pink' | 'cyan' | 'amber' | 'dusty-blue' | 'terracotta';
 }
+
+const ACCENT_RULE_CLASS: Record<string, string> = {
+  sage: 'section-rule-sage',
+  pink: 'section-rule-pink',
+  cyan: 'section-rule-cyan',
+  amber: 'section-rule-amber',
+  'dusty-blue': 'section-rule-dusty-blue',
+  terracotta: 'section-rule-terracotta',
+};
+
+const ACCENT_TINT_CLASS: Record<string, string> = {
+  sage: 'bg-circuit-sage-light',
+  pink: 'bg-circuit-pink-light',
+  cyan: 'bg-circuit-cyan-light',
+  amber: 'bg-circuit-amber-light',
+  'dusty-blue': 'bg-circuit-dusty-blue-light',
+  terracotta: 'bg-circuit-terracotta-light',
+};
 
 export function EditorialHero({
   eyebrow = 'INDUSTRIAL RESOURCE INTELLIGENCE',
@@ -29,11 +47,8 @@ export function EditorialHero({
   meta,
   accent = 'sage',
 }: EditorialHeroProps) {
-  const accentRuleClass = accent === 'sage' 
-    ? 'section-rule-sage' 
-    : accent === 'pink' 
-    ? 'section-rule-pink' 
-    : 'section-rule-cyan';
+  const accentRuleClass = ACCENT_RULE_CLASS[accent] ?? 'section-rule-sage';
+  const illustrationTint = ACCENT_TINT_CLASS[accent] ?? 'bg-circuit-sage-light';
 
   return (
     <section
@@ -79,11 +94,11 @@ export function EditorialHero({
                     className={cn(
                       'inline-flex items-center gap-2 rounded-pill px-6 py-3 font-body text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
                       action.variant === 'primary' &&
-                        'border border-circuit-primary bg-circuit-primary text-white hover:bg-circuit-deep hover:border-circuit-deep focus-visible:ring-circuit-primary active:scale-[0.98]',
+                        'border border-circuit-sage bg-circuit-sage text-circuit-ink hover:bg-circuit-sage-dark hover:border-circuit-sage-dark focus-visible:ring-circuit-sage active:scale-[0.98]',
                       action.variant === 'secondary' &&
-                        'border border-circuit-border bg-transparent text-circuit-text hover:border-circuit-primary hover:bg-circuit-surface focus-visible:ring-circuit-border active:scale-[0.98]',
+                        'border border-circuit-border bg-transparent text-circuit-text hover:border-circuit-sage hover:bg-circuit-surface focus-visible:ring-circuit-sage active:scale-[0.98]',
                       action.variant === 'ghost' &&
-                        'border-transparent bg-transparent text-circuit-secondary hover:bg-circuit-surface hover:text-circuit-primary active:scale-[0.98]'
+                        'border-transparent bg-transparent text-circuit-secondary hover:bg-circuit-surface hover:text-circuit-sage active:scale-[0.98]'
                     )}
                   >
                     {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
@@ -96,7 +111,10 @@ export function EditorialHero({
         </div>
 
         {illustration && (
-          <div className="relative flex items-center justify-center border-t lg:border-t-0 lg:border-l border-circuit-border bg-circuit-surface/50 px-6 py-10 lg:h-full lg:min-h-[480px]">
+          <div className={cn(
+            'relative flex items-center justify-center border-t lg:border-t-0 lg:border-l border-circuit-border px-6 py-10 lg:h-full lg:min-h-[480px]',
+            illustrationTint,
+          )}>
             <div className="w-full max-w-md">{illustration}</div>
           </div>
         )}

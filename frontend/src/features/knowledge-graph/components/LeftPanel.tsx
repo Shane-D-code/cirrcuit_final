@@ -100,7 +100,7 @@ export function LeftPanel({
     return (
       <div className="w-14 flex-shrink-0 border-r border-circuit-border bg-circuit-surface/80 backdrop-blur">
         <button
-          className="w-full h-full flex items-center justify-center text-circuit-muted hover:text-circuit-emerald transition-colors"
+          className="w-full h-full flex items-center justify-center text-circuit-muted hover:text-circuit-sage-dark transition-colors"
           aria-label="Expand filters"
           onClick={onToggle}
         >
@@ -113,7 +113,7 @@ export function LeftPanel({
   return (
     <aside className="w-[340px] flex-shrink-0 flex flex-col border-r border-circuit-border bg-circuit-surface/85 backdrop-blur-sm">
       <div className="flex items-center gap-2 px-4 py-3 border-b border-circuit-border">
-        <h2 className="text-[11px] font-mono font-medium uppercase tracking-tighter text-circuit-emerald">
+        <h2 className="text-[11px] font-mono font-medium uppercase tracking-tighter text-circuit-sage-dark">
           Explorer
         </h2>
         <button
@@ -170,7 +170,7 @@ export function LeftPanel({
                   className={cn(
                     'px-2 py-1.5 rounded border text-[10px] font-mono leading-none uppercase',
                     isSelected(nodeTypes.map(String), opt.value)
-                      ? 'border-circuit-emerald/60 bg-circuit-emerald/20 text-emerald-300'
+                      ? 'border-circuit-sage/30 bg-circuit-sage-light text-circuit-sage-dark'
                       : 'border-circuit-border/50 text-circuit-muted hover:bg-white/[0.03]',
                   )}
                 >
@@ -230,7 +230,7 @@ export function LeftPanel({
                   className={cn(
                     'px-2 py-1.5 rounded border text-[10px] font-mono leading-none uppercase',
                     isSelected(relationshipStatuses, opt)
-                      ? 'border-circuit-lime/60 bg-circuit-lime/10 text-lime-300'
+                      ? 'border-circuit-sage/30 bg-circuit-sage-light text-circuit-sage-dark'
                       : 'border-circuit-border/50 text-circuit-muted hover:bg-white/[0.03]',
                   )}
                 >
@@ -260,7 +260,7 @@ export function LeftPanel({
                   className={cn(
                     'px-2 py-1.5 rounded border text-[10px] font-mono leading-none uppercase',
                     isSelected(verificationStatuses, opt)
-                      ? 'border-circuit-lime/60 bg-circuit-lime/10 text-lime-300'
+                      ? 'border-circuit-sage/30 bg-circuit-sage-light text-circuit-sage-dark'
                       : 'border-circuit-border/50 text-circuit-muted hover:bg-white/[0.03]',
                   )}
                 >
