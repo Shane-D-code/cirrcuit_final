@@ -1,0 +1,146 @@
+/**
+ * CIRCUIT Editorial Industrial Intelligence
+ * Design Tokens & Typography System
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,100..1000;1,9..40,100..1000&family=DM+Serif+Display:ital@0;1&family=Manrope:wght@200..800&family=IBM+Plex+Mono:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;1,100;1,200;1,300;1,400;1,500;1,600;1,700&display=swap');
+
+:root {
+  /* ============================================================
+     TYPOGRAPHY
+     ============================================================ */
+  
+  /* Font Families */
+  --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "DM Serif Display", Georgia, serif;
+  --font-heading: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", "SF Mono", Monaco, Consolas, monospace;
+
+  /* Font Sizes - Responsive Scale */
+  --text-hero: clamp(3.5rem, 7vw, 5.5rem);       /* 56-88px */
+  --text-major: clamp(2.5rem, 5vw, 3.75rem);     /* 40-60px */
+  --text-page: clamp(2rem, 4vw, 3rem);           /* 32-48px */
+  --text-section: clamp(1.5rem, 3vw, 2.125rem);  /* 24-34px */
+  --text-card: clamp(1.125rem, 2vw, 1.5rem);     /* 18-24px */
+  --text-body-lg: 1.0625rem;                      /* 17px */
+  --text-body: 0.9375rem;                         /* 15px */
+  --text-sm: 0.8125rem;                           /* 13px */
+  --text-xs: 0.6875rem;                           /* 11px */
+  --text-eyebrow: 0.625rem;                       /* 10px */
+
+  /* Line Heights */
+  --leading-tight: 1.1;
+  --leading-snug: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.65;
+  --leading-loose: 1.8;
+
+  /* Letter Spacing */
+  --tracking-tighter: -0.02em;
+  --tracking-tight: -0.015em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.025em;
+  --tracking-wider: 0.08em;
+  --tracking-widest: 0.18em;
+
+  /* ============================================================
+     COLORS - Editorial Industrial Palette
+     ============================================================ */
+
+  /* Surfaces */
+  --paper: #FFFDF8;
+  --paper-warm: #F8F5ED;
+  --paper-cream: #FAF8F3;
+
+  /* Pastel Accents */
+  --pink: #F2AFC4;
+  --pink-light: #F9DCE5;
+  --pink-lighter: #FDF4F7;
+  
+  --sage: #B8CE91;
+  --sage-light: #DCE8C9;
+  --sage-lighter: #F1F6E9;
+  
+  --cyan: #A9DDE0;
+  --cyan-light: #D8EFF0;
+  --cyan-lighter: #F0F9FA;
+
+  /* Typography */
+  --ink: #252525;
+  --ink-secondary: #4D4D48;
+  --muted: #77766E;
+  --muted-light: #9B9A92;
+
+  /* Borders & Grids */
+  --border: #E0DBD0;
+  --border-soft: #EDEBE5;
+  --grid: #E8E3D9;
+
+  /* Semantic Colors */
+  --success: #647B51;
+  --success-light: #A4B88D;
+  --warning: #A77A37;
+  --warning-light: #D4B078;
+  --danger: #B65B5B;
+  --danger-light: #D99494;
+  --info: #6B9DA3;
+
+  /* ============================================================
+     SPACING & SIZING
+     ============================================================ */
+  
+  --space-xs: 0.25rem;    /* 4px */
+  --space-sm: 0.5rem;     /* 8px */
+  --space-md: 1rem;       /* 16px */
+  --space-lg: 1.5rem;     /* 24px */
+  --space-xl: 2rem;       /* 32px */
+  --space-2xl: 3rem;      /* 48px */
+  --space-3xl: 4rem;      /* 64px */
+  --space-4xl: 6rem;      /* 96px */
+
+  /* ============================================================
+     BORDER RADIUS
+     ============================================================ */
+  
+  --radius-sm: 0.25rem;   /* 4px */
+  --radius-md: 0.5rem;    /* 8px */
+  --radius-lg: 0.75rem;   /* 12px */
+  --radius-xl: 1rem;      /* 16px */
+  --radius-pill: 9999px;
+
+  /* ============================================================
+     SHADOWS
+     ============================================================ */
+  
+  --shadow-sm: 0 1px 2px 0 rgba(37, 37, 37, 0.05);
+  --shadow-md: 0 2px 8px 0 rgba(37, 37, 37, 0.06);
+  --shadow-lg: 0 4px 16px 0 rgba(37, 37, 37, 0.08);
+
+  /* ============================================================
+     TRANSITIONS
+     ============================================================ */
+  
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-slow: 300ms;
+
+  /* ============================================================
+     Z-INDEX LAYERS
+     ============================================================ */
+  
+  --z-base: 0;
+  --z-dropdown: 10;
+  --z-sticky: 20;
+  --z-fixed: 30;
+  --z-modal-backdrop: 40;
+  --z-modal: 50;
+  --z-popover: 60;
+  --z-tooltip: 70;
+}
+
+/* Dark mode support (future) */
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Reserved for future dark mode implementation */
+  }
+}

@@ -1,0 +1,40 @@
+# CIRCUIT background worker image.
+FROM python:3.12-slim AS builder
+
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential \
+        libpq-dev \
+        libffi-dev \
+        libargon2-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/requirements.txt .
+RUN python -m venv /venv && /venv/bin/pip install -r requirements.txt
+
+FROM python:3.12-slim AS runtime
+
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/venv/bin:$PATH"
+
+COPY --from=builder /venv /venv
+
+RUN groupadd -r circuit && useradd -r -g circuit circuit
+
+COPY backend/app ./app
+COPY backend/worker.py ./worker.py
+
+USER circuit
+
+# Independent worker process: processes durable jobs from Redis-backed queues
+# with PostgreSQL as the source of truth. Does NOT run migrations.
+EXPOSE 8001
+
+CMD ["python", "worker.py", "--worker-id", "circuit-worker-1", "--queue", "default", "--queue", "ingestion", "--concurrency", "2"]
