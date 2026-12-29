@@ -4,12 +4,29 @@ from app.api.v1.endpoints import (
     application_suitability,
     audit_events,
     auth,
+    evidence_access,
+    fulfilment,
     health,
     ingestion,
+    invitations,
     knowledge_graph,
+    listings,
+    matching,
+    material_aliases,
     material_intelligence,
+    memberships,
+    mfa,
+    ml_intelligence,
     organisations,
+    permits,
+    policy,
+    quotations,
+    reports,
+    requirement_versions,
+    sessions,
+    standards,
     users,
+    verification,
 )
 
 api_router = APIRouter()
@@ -17,8 +34,27 @@ api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(users.router)
 api_router.include_router(material_intelligence.router)
+api_router.include_router(ml_intelligence.router)
 api_router.include_router(organisations.router)
+api_router.include_router(memberships.router)
+api_router.include_router(mfa.router)
+api_router.include_router(sessions.router)
+api_router.include_router(invitations.router)
+api_router.include_router(verification.router)
+api_router.include_router(permits.router)
+api_router.include_router(policy.router)
+api_router.include_router(evidence_access.router)
 api_router.include_router(audit_events.router)
 api_router.include_router(ingestion.router)
+api_router.include_router(listings.router)
+api_router.include_router(matching.router)
+api_router.include_router(quotations.quotes_router)
+api_router.include_router(quotations.orders_router)
+api_router.include_router(quotations.notifications_router)
 api_router.include_router(application_suitability.router)
 api_router.include_router(knowledge_graph.router)
+api_router.include_router(material_aliases.router)
+api_router.include_router(requirement_versions.router)
+api_router.include_router(reports.router)
+api_router.include_router(standards.router)
+api_router.include_router(fulfilment.router)

@@ -22,6 +22,7 @@ from fastapi import APIRouter, status
 from app.api.dependencies import CurrentUser, DbSession
 from app.core.exceptions import ForbiddenError, NotFoundError
 from app.models.material_profile import MaterialProfile
+from app.models.standard import Standard, StandardClause, StandardEdition
 from app.models.user import UserRole
 from app.modules.material_intelligence.services.application_service import (
     ApplicationService,
@@ -44,6 +45,8 @@ from app.schemas.application_suitability import (
     IndustrialApplicationUpdate,
     MaterialApplicationSuitabilityRead,
     MaterialApplicationSuitabilityUpdate,
+    MultiApplicationComparisonRequest,
+    MultiApplicationComparisonResponse,
     SuitabilityAssessmentRequest,
     SuitabilityAssessmentResponse,
     serialize_application,
@@ -248,6 +251,7 @@ def create_requirement(
         measurement_basis=payload.measurement_basis,
         conditions_description=payload.conditions_description,
         notes=payload.notes,
+        standard_clause_id=payload.standard_clause_id,
         current_user=current_user,
     )
     return serialize_requirement(req)
@@ -396,19 +400,43 @@ def evaluate_suitability(
     req_assessments = service.get_requirement_assessments(
         assessment_id=assessment.id, current_user=current_user
     )
-    # Load requirements to enrich with names/types.
+    # Load requirements to enrich with names/types and standard clause detail.
     requirement_map: dict[uuid.UUID, Any] = {}
+    standard_detail_map: dict[uuid.UUID, dict[str, str | None]] = {}
     from app.models.industrial_application import ApplicationRequirement
 
     for ra in req_assessments:
         req = session.get(ApplicationRequirement, ra.requirement_id)
         if req is not None:
             requirement_map[ra.requirement_id] = req
+            if req.standard_clause_id is not None:
+                clause = session.get(StandardClause, req.standard_clause_id)
+                if clause is not None:
+                    edition = session.get(StandardEdition, clause.edition_id)
+                    standard = None
+                    if edition is not None:
+                        standard = session.get(Standard, edition.standard_id)
+                    standard_detail_map[ra.requirement_id] = {
+                        "standard_id": standard.standard_id if standard else None,
+                        "edition": edition.edition if edition else None,
+                        "clause": (
+                            f"{clause.clause_number}"
+                            + (
+                                f".{clause.subclause_number}"
+                                if clause.subclause_number
+                                else ""
+                            )
+                        ),
+                    }
 
     return SuitabilityAssessmentResponse(
         assessment=serialize_suitability(assessment),
         requirement_assessments=[
-            serialize_requirement_assessment(ra, requirement_map.get(ra.requirement_id))
+            serialize_requirement_assessment(
+                ra,
+                requirement_map.get(ra.requirement_id),
+                standard_detail_map.get(ra.requirement_id),
+            )
             for ra in req_assessments
         ],
     )
@@ -523,14 +551,117 @@ def list_requirement_assessments(
     from app.models.industrial_application import ApplicationRequirement
 
     requirement_map: dict[uuid.UUID, Any] = {}
+    standard_detail_map: dict[uuid.UUID, dict[str, str | None]] = {}
     for ra in req_assessments:
         req = session.get(ApplicationRequirement, ra.requirement_id)
         if req is not None:
             requirement_map[ra.requirement_id] = req
+            if req.standard_clause_id is not None:
+                clause = session.get(StandardClause, req.standard_clause_id)
+                if clause is not None:
+                    edition = session.get(StandardEdition, clause.edition_id)
+                    standard = None
+                    if edition is not None:
+                        standard = session.get(Standard, edition.standard_id)
+                    standard_detail_map[ra.requirement_id] = {
+                        "standard_id": standard.standard_id if standard else None,
+                        "edition": edition.edition if edition else None,
+                        "clause": (
+                            f"{clause.clause_number}"
+                            + (
+                                f".{clause.subclause_number}"
+                                if clause.subclause_number
+                                else ""
+                            )
+                        ),
+                    }
     return [
-        serialize_requirement_assessment(ra, requirement_map.get(ra.requirement_id))
+        serialize_requirement_assessment(
+            ra,
+            requirement_map.get(ra.requirement_id),
+            standard_detail_map.get(ra.requirement_id),
+        )
         for ra in req_assessments
     ]
+
+
+# ── Multi-application comparison ────────────────────────────────────────────
+
+
+@router.post(
+    "/suitability/compare-multi",
+    response_model=MultiApplicationComparisonResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Evaluate one material profile against multiple applications",
+)
+def compare_multi_application(
+    payload: MultiApplicationComparisonRequest,
+    current_user: CurrentUser,
+    session: DbSession,
+) -> MultiApplicationComparisonResponse:
+    """Evaluate one material profile against multiple industrial applications.
+
+    Returns per-application suitability outcomes so an engineer can compare how
+    a single material performs across several potential uses. Each application
+    is evaluated independently: a failure in one application does not affect
+    another, and a failed mandatory requirement is never presented as suitable.
+    """
+    service = SuitabilityService(session)
+    results = service.compare_multi_application(
+        material_profile_id=payload.material_profile_id,
+        application_ids=payload.application_ids,
+        current_user=current_user,
+    )
+
+    comparison_results = []
+    for assessment, req_assessments in results:
+        from app.models.industrial_application import ApplicationRequirement
+        from app.models.standard import Standard, StandardClause, StandardEdition
+
+        requirement_map: dict[uuid.UUID, Any] = {}
+        standard_detail_map: dict[uuid.UUID, dict[str, str | None]] = {}
+        for ra in req_assessments:
+            req = session.get(ApplicationRequirement, ra.requirement_id)
+            if req is not None:
+                requirement_map[ra.requirement_id] = req
+                if req.standard_clause_id is not None:
+                    clause = session.get(StandardClause, req.standard_clause_id)
+                    if clause is not None:
+                        edition = session.get(StandardEdition, clause.edition_id)
+                        standard = None
+                        if edition is not None:
+                            standard = session.get(Standard, edition.standard_id)
+                        standard_detail_map[ra.requirement_id] = {
+                            "standard_id": standard.standard_id if standard else None,
+                            "edition": edition.edition if edition else None,
+                            "clause": (
+                                f"{clause.clause_number}"
+                                + (
+                                    f".{clause.subclause_number}"
+                                    if clause.subclause_number
+                                    else ""
+                                )
+                            ),
+                        }
+
+        comparison_results.append(
+            {
+                "assessment": serialize_suitability(assessment),
+                "requirement_assessments": [
+                    serialize_requirement_assessment(
+                        ra,
+                        requirement_map.get(ra.requirement_id),
+                        standard_detail_map.get(ra.requirement_id),
+                    )
+                    for ra in req_assessments
+                ],
+            }
+        )
+
+    return MultiApplicationComparisonResponse(
+        material_profile_id=str(payload.material_profile_id),
+        results=comparison_results,
+    )
 
 
 # ── Outcome constants exported for documentation/tests ──────────────────────

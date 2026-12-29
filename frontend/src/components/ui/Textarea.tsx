@@ -2,7 +2,7 @@ import { forwardRef, useId, type TextareaHTMLAttributes } from 'react';
 import { cn } from '@/utils/cn';
 
 interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
-  label: string;
+  label?: string;
   error?: string;
   hint?: string;
 }
@@ -17,9 +17,11 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="field-label">
-        {label}
-      </label>
+      {label && (
+        <label htmlFor={inputId} className="field-label">
+          {label}
+        </label>
+      )}
       <textarea
         ref={ref}
         id={inputId}
@@ -27,7 +29,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function 
         aria-describedby={descriptionId}
         className={cn(
           'field-input min-h-[104px] resize-y',
-          error && 'border-circuit-danger/60 focus:border-circuit-danger focus:ring-circuit-danger/20',
+          error && 'input-error-border',
           className,
         )}
         {...props}

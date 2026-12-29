@@ -14,7 +14,10 @@ It never invents scientific thresholds and never issues automatic certification.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -65,6 +68,25 @@ GRADE_UNKNOWN = "UNKNOWN"
 REVIEW_UNREVIEWED = "UNREVIEWED"
 REVIEW_REQUIRES_REVIEW = "REQUIRES_REVIEW"
 REVIEW_REVIEWED = "REVIEWED"
+
+
+@dataclass
+class SuitabilityEvaluation:
+    """Read-only, deterministic suitability result produced by the shared engine.
+
+    Used by the Phase 4 matching engine so that a match run never mutates or
+    silently overwrites an organisation's historical suitability assessments.
+    """
+
+    overall: dict[str, Any]
+    requirement_assessments: list[ApplicationRequirementAssessment]
+    requirements: list[ApplicationRequirement]
+    observations: list[MaterialPropertyObservation]
+    assessed_at: datetime
+    fingerprint: str
+    existing_assessment_id: uuid.UUID | None
+    existing_assessment_status: str | None
+    existing_assessment_outcome: str | None
 
 
 class SuitabilityService:
@@ -185,6 +207,79 @@ class SuitabilityService:
             max(1, min(limit, 500))
         )
         return list(self._session.scalars(stmt).all())
+
+    def compare_multi_application(
+        self,
+        *,
+        material_profile_id: uuid.UUID,
+        application_ids: list[uuid.UUID],
+        current_user: Any,
+    ) -> list[
+        tuple[MaterialApplicationSuitability, list[ApplicationRequirementAssessment]]
+    ]:
+        """Evaluate one material profile against multiple applications.
+
+        Returns a list of (assessment, requirement_assessments) tuples, one per
+        application. Each evaluation is independent: a failure in one application
+        does not affect another. Tenant isolation is enforced for both the
+        material profile and every application.
+        """
+        organisation_id = getattr(current_user, "organisation_id", None)
+
+        profile = self._session.get(MaterialProfile, material_profile_id)
+        if profile is None:
+            raise NotFoundError(
+                "material_profile_not_found", "Material profile not found."
+            )
+        if not profile.is_global_reference and (
+            profile.organisation_id != organisation_id
+        ):
+            raise ForbiddenError(
+                "cross_tenant_access",
+                "You do not have access to this material profile.",
+            )
+
+        results: list[
+            tuple[
+                MaterialApplicationSuitability, list[ApplicationRequirementAssessment]
+            ]
+        ] = []
+
+        for application_id in application_ids:
+            application = self._session.get(IndustrialApplication, application_id)
+            if application is None:
+                raise NotFoundError(
+                    "application_not_found", f"Application {application_id} not found."
+                )
+            self._app_service.ensure_application_read_access(
+                application,
+                type("User", (), {"organisation_id": organisation_id})(),
+            )
+            if (
+                application.scope == "ORGANISATION"
+                and application.organisation_id != organisation_id
+            ):
+                raise ForbiddenError(
+                    "cross_tenant_access",
+                    "You cannot assess against an application from another organisation.",
+                )
+
+            assessment = self.create_assessment(
+                material_profile_id=material_profile_id,
+                application_id=application_id,
+                current_user_id=getattr(current_user, "id", None),
+                current_user_organisation_id=organisation_id,
+            )
+            assessment = self.evaluate_assessment(
+                assessment_id=assessment.id, current_user=current_user
+            )
+
+            req_assessments = self.get_requirement_assessments(
+                assessment_id=assessment.id, current_user=current_user
+            )
+            results.append((assessment, req_assessments))
+
+        return results
 
     def update_assessment_status(
         self,
@@ -346,6 +441,227 @@ class SuitabilityService:
             .order_by(ApplicationRequirementAssessment.created_at.asc())
         )
         return list(self._session.scalars(stmt).all())
+
+    def assess_for_match(
+        self,
+        *,
+        material_profile_id: uuid.UUID,
+        application_id: uuid.UUID,
+        existing_assessment_id: uuid.UUID | None = None,
+    ) -> SuitabilityEvaluation:
+        """Evaluate a published material against an application without writing.
+
+        Phase 4 Module B requires reusing the existing suitability engine rather
+        than introducing a matching-only implementation. This method calls the
+        exact same private helpers (``_evaluate_requirement`` and
+        ``_compute_overall``) used by ``evaluate_assessment`` and returns
+        transient results. Historical assessments, offers and orders are never
+        modified; provenance of any existing assessment is preserved via
+        ``existing_assessment_id`` and ``fingerprint``.
+
+        Callers are responsible for verifying that the supply listing is
+        published and that the requesting organisation is authorised to see the
+        resulting technical conclusions.
+        """
+        profile = self._session.get(MaterialProfile, material_profile_id)
+        if profile is None:
+            raise NotFoundError(
+                "material_profile_not_found", "Material profile not found."
+            )
+        application = self._session.get(IndustrialApplication, application_id)
+        if application is None:
+            raise NotFoundError("application_not_found", "Application not found.")
+
+        existing = (
+            self._session.get(MaterialApplicationSuitability, existing_assessment_id)
+            if existing_assessment_id is not None
+            else None
+        )
+
+        observations = list(
+            self._session.scalars(
+                select(MaterialPropertyObservation).where(
+                    MaterialPropertyObservation.material_profile_id
+                    == material_profile_id,
+                    MaterialPropertyObservation.is_superseded.is_(False),
+                )
+            ).all()
+        )
+        requirements = list(
+            self._session.scalars(
+                select(ApplicationRequirement).where(
+                    ApplicationRequirement.application_id == application_id
+                )
+            ).all()
+        )
+
+        # assessment_id is only a provenance tag on transient objects; nothing is
+        # added to or committed in the session.
+        provenance_id = existing.id if existing is not None else uuid.uuid4()
+        requirement_assessments = [
+            self._evaluate_requirement(
+                profile=profile,
+                application=application,
+                requirement=requirement,
+                observations=observations,
+                assessment_id=provenance_id,
+            )
+            for requirement in requirements
+        ]
+        overall = self._compute_overall(
+            requirement_assessments=requirement_assessments,
+            application_name_str=application.preferred_name
+            or application.application_code,
+        )
+
+        fingerprint_payload = [
+            {
+                "requirement_id": str(ra.requirement_id),
+                "outcome": ra.outcome,
+                "comparability_grade": ra.comparability_grade,
+                "observation_id": str(ra.observation_id) if ra.observation_id else None,
+                "evidence_record_id": (
+                    str(ra.evidence_record_id) if ra.evidence_record_id else None
+                ),
+                "measured_value": str(ra.measured_value)
+                if ra.measured_value is not None
+                else None,
+                "rationale": ra.rationale,
+                "mandatory": self._is_mandatory(ra),
+            }
+            for ra in sorted(
+                requirement_assessments, key=lambda item: str(item.requirement_id)
+            )
+        ]
+        fingerprint = hashlib.sha256(
+            json.dumps(
+                {
+                    "application_id": str(application_id),
+                    "profile_id": str(material_profile_id),
+                    "overall_outcome": overall["outcome"],
+                    "requirements": fingerprint_payload,
+                },
+                sort_keys=True,
+                default=str,
+            ).encode("utf-8")
+        ).hexdigest()
+
+        return SuitabilityEvaluation(
+            overall=overall,
+            requirement_assessments=requirement_assessments,
+            requirements=requirements,
+            observations=observations,
+            assessed_at=datetime.now(UTC),
+            fingerprint=fingerprint,
+            existing_assessment_id=existing.id if existing is not None else None,
+            existing_assessment_status=(
+                existing.assessment_status if existing is not None else None
+            ),
+            existing_assessment_outcome=(
+                existing.overall_outcome if existing is not None else None
+            ),
+        )
+
+    def evaluate_demand_properties(
+        self,
+        *,
+        material_profile_id: uuid.UUID,
+        required_properties: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Evaluate demand-specific required material properties using the same
+        comparability, observation-matching and bounds logic as the suitability
+        engine. Transient requirement objects are never persisted.
+        """
+        observations = list(
+            self._session.scalars(
+                select(MaterialPropertyObservation).where(
+                    MaterialPropertyObservation.material_profile_id
+                    == material_profile_id,
+                    MaterialPropertyObservation.is_superseded.is_(False),
+                )
+            ).all()
+        )
+        results: list[dict[str, Any]] = []
+        for index, spec in enumerate(required_properties):
+            name = (
+                spec.get("property_code")
+                or spec.get("canonical_property")
+                or spec.get("property_name")
+            )
+            mandatory = bool(spec.get("is_mandatory", True))
+            if not isinstance(name, str) or not name.strip():
+                results.append(
+                    {
+                        "index": index,
+                        "property": None,
+                        "is_mandatory": mandatory,
+                        "outcome": OUTCOME_REQUIRES_TECHNICAL_REVIEW,
+                        "rationale": "Demand property specification is missing a property identifier.",
+                        "observation_id": None,
+                        "evidence_record_id": None,
+                    }
+                )
+                continue
+
+            requirement = ApplicationRequirement(
+                id=uuid.uuid4(),
+                application_id=uuid.uuid4(),
+                requirement_code=str(spec.get("property_code") or name)[:64],
+                preferred_name=name,
+                requirement_type=str(spec.get("requirement_type") or "OTHER"),
+                property_definition_id=spec.get("property_definition_id"),
+                min_value=spec.get("min_value"),
+                max_value=spec.get("max_value"),
+                required_value=spec.get("required_value"),
+                required_unit=spec.get("unit"),
+                is_mandatory=mandatory,
+                test_standard=spec.get("test_standard"),
+                measurement_basis=spec.get("measurement_basis"),
+                conditions_description=spec.get("conditions_description"),
+            )
+            match = self._find_best_observation(requirement, observations)
+            observation = match["observation"]
+            comparability = match["comparability"]
+            definition = match["property_definition"]
+            outcome = self._determine_outcome(
+                requirement=requirement,
+                observation=observation,
+                comparability=comparability,
+                definition=definition,
+                match=match,
+            )
+            results.append(
+                {
+                    "index": index,
+                    "property": name,
+                    "is_mandatory": mandatory,
+                    "min_value": spec.get("min_value"),
+                    "max_value": spec.get("max_value"),
+                    "unit": spec.get("unit"),
+                    "outcome": outcome,
+                    "comparability_grade": self._map_comparability_grade(comparability),
+                    "rationale": self._build_rationale(
+                        requirement=requirement,
+                        observation=observation,
+                        comparability=comparability,
+                        outcome=outcome,
+                        reason_parts=match["reason_parts"],
+                    ),
+                    "measured_value": observation.raw_value if observation else None,
+                    "measured_unit": (
+                        (observation.canonical_unit or observation.raw_unit)
+                        if observation
+                        else None
+                    ),
+                    "observation_id": str(observation.id) if observation else None,
+                    "evidence_record_id": (
+                        str(observation.evidence_record_id)
+                        if observation and observation.evidence_record_id
+                        else None
+                    ),
+                }
+            )
+        return results
 
     # ---- Internal: evaluate a single requirement ----
 

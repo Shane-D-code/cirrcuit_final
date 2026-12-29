@@ -2,7 +2,7 @@ import { Loader2 } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/utils/cn';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline';
 type ButtonSize = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -10,23 +10,28 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   isLoading?: boolean;
   children: ReactNode;
+  className?: string;
+  disabled?: boolean;
+  type?: 'button' | 'submit' | 'reset';
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'border border-circuit-lime/70 bg-circuit-lime text-[#0a160f] hover:bg-[#b6ef55] focus-visible:ring-circuit-lime/40 disabled:bg-circuit-lime/50',
+    'bg-circuit-primary border border-circuit-primary text-white hover:bg-circuit-deep hover:border-circuit-deep active:bg-circuit-deep disabled:bg-circuit-secondary disabled:border-circuit-secondary disabled:text-white/70 disabled:cursor-not-allowed focus-visible:ring-circuit-primary',
   secondary:
-    'border border-circuit-border-strong bg-circuit-raised/70 text-circuit-text hover:border-circuit-emerald/50 hover:bg-circuit-overlay focus-visible:ring-circuit-emerald/30',
+    'bg-transparent border border-circuit-border text-circuit-text hover:border-circuit-primary hover:bg-circuit-surface disabled:bg-transparent disabled:opacity-60 disabled:cursor-not-allowed focus-visible:ring-circuit-border',
   ghost:
-    'border border-transparent bg-transparent text-circuit-muted hover:bg-white/[0.04] hover:text-circuit-text focus-visible:ring-circuit-emerald/30',
+    'bg-transparent border-transparent text-circuit-secondary hover:bg-circuit-surface hover:text-circuit-primary disabled:opacity-60 disabled:cursor-not-allowed focus-visible:ring-circuit-muted',
   danger:
-    'border border-circuit-danger/40 bg-circuit-danger/10 text-circuit-danger hover:bg-circuit-danger/20 focus-visible:ring-circuit-danger/30',
+    'bg-circuit-error/10 border border-circuit-error/40 text-circuit-error hover:bg-circuit-error/15 hover:border-circuit-error disabled:opacity-60 disabled:cursor-not-allowed focus-visible:ring-circuit-error',
+  outline:
+    'bg-transparent border border-circuit-border text-circuit-text hover:bg-circuit-surface hover:text-circuit-primary hover:border-circuit-primary disabled:opacity-60 disabled:cursor-not-allowed focus-visible:ring-circuit-border',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 px-3 text-xs',
-  md: 'h-10 gap-2 px-4 text-sm',
-  lg: 'h-11 gap-2 px-5 text-sm',
+  sm: 'rounded-pill h-9 gap-1.5 px-4 text-xs leading-none',
+  md: 'rounded-pill h-10 gap-2 px-6 text-sm leading-none',
+  lg: 'rounded-pill h-12 gap-2 px-8 text-base leading-none',
 };
 
 export function Button({
@@ -44,14 +49,14 @@ export function Button({
       type={type}
       disabled={disabled || isLoading}
       className={cn(
-        'inline-flex items-center justify-center rounded-lg font-medium tracking-tight transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex items-center justify-center font-body font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:scale-[0.98]',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
-        className,
+        className
       )}
       {...props}
     >
-      {isLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+      {isLoading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
       {children}
     </button>
   );

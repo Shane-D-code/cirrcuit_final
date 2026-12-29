@@ -20,12 +20,8 @@ depends_on: str | Sequence[str] | None = None
 
 def upgrade() -> None:
     # Create enum types
-    op.execute(
-        "CREATE TYPE document_format AS ENUM ('PDF', 'DOCX', 'XLSX', 'CSV')"
-    )
-    op.execute(
-        "CREATE TYPE document_status AS ENUM ('ACTIVE', 'ARCHIVED', 'DELETED')"
-    )
+    op.execute("CREATE TYPE document_format AS ENUM ('PDF', 'DOCX', 'XLSX', 'CSV')")
+    op.execute("CREATE TYPE document_status AS ENUM ('ACTIVE', 'ARCHIVED', 'DELETED')")
     op.execute(
         "CREATE TYPE document_processing_status AS ENUM "
         "('UPLOADED', 'QUEUED', 'PROCESSING', 'COMPLETED', 'PARTIAL', 'FAILED')"
@@ -104,8 +100,18 @@ def upgrade() -> None:
         sa.Column("document_category", sa.String(length=100), nullable=True),
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("source_reference", sa.String(length=255), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint(
             "length(sha256_checksum) = 64",
@@ -202,17 +208,36 @@ def upgrade() -> None:
             server_default=sa.text("'QUEUED'::ingestion_job_status"),
             nullable=False,
         ),
-        sa.Column("progress_percentage", sa.Integer(), server_default=sa.text("0"), nullable=False),
+        sa.Column(
+            "progress_percentage",
+            sa.Integer(),
+            server_default=sa.text("0"),
+            nullable=False,
+        ),
         sa.Column("current_stage", sa.String(length=64), nullable=True),
-        sa.Column("attempt_count", sa.Integer(), server_default=sa.text("0"), nullable=False),
-        sa.Column("max_attempts", sa.Integer(), server_default=sa.text("3"), nullable=False),
+        sa.Column(
+            "attempt_count", sa.Integer(), server_default=sa.text("0"), nullable=False
+        ),
+        sa.Column(
+            "max_attempts", sa.Integer(), server_default=sa.text("3"), nullable=False
+        ),
         sa.Column("error_code", sa.String(length=80), nullable=True),
         sa.Column("error_message", sa.Text(), nullable=True),
         sa.Column("duration_ms", sa.Integer(), nullable=True),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("completed_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.CheckConstraint(
             "progress_percentage >= 0 AND progress_percentage <= 100",
             name="ck_ingestion_jobs_progress_range",
@@ -290,7 +315,12 @@ def upgrade() -> None:
             server_default=sa.text("'{}'::jsonb"),
             nullable=False,
         ),
-        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
+        sa.Column(
+            "created_at",
+            sa.DateTime(timezone=True),
+            server_default=sa.text("now()"),
+            nullable=False,
+        ),
         sa.ForeignKeyConstraint(
             ["organisation_id"],
             ["organisations.id"],

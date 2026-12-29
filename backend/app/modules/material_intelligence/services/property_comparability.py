@@ -97,7 +97,12 @@ _UNIT_ALIASES: dict[str, str] = {
 
 _COMPATIBLE_PAIRS: dict[str, list[str]] = {
     "moisture_content": [
-        "percentage", "g/100g", "g/kg", "wt%", "ppm", "mg/kg",
+        "percentage",
+        "g/100g",
+        "g/kg",
+        "wt%",
+        "ppm",
+        "mg/kg",
     ],
     "moisture": ["percentage", "g/100g", "g/kg", "wt%", "ppm", "mg/kg"],
     "density": ["g/cm3", "kg/m3", "lb/ft3", "g/ml"],
@@ -116,13 +121,7 @@ def _normalise_unit(unit: str | None) -> str | None:
     if not value:
         return value
     # Normalise unicode superscripts and whitespace before alias lookup.
-    value = (
-        value.replace("³", "3")
-        .replace("²", "2")
-        .replace("·", "·")
-        .strip()
-        .lower()
-    )
+    value = value.replace("³", "3").replace("²", "2").replace("·", "·").strip().lower()
     value = " ".join(value.split())
     return _UNIT_ALIASES.get(value, value)
 
@@ -181,11 +180,20 @@ def assess_comparability(
             notes=["Rejected observations are retained for audit but not compared."],
         )
 
-    if superseded_a or superseded_b or status_a == "SUPERSEDED" or status_b == "SUPERSEDED":
+    if (
+        superseded_a
+        or superseded_b
+        or status_a == "SUPERSEDED"
+        or status_b == "SUPERSEDED"
+    ):
         if superseded_a or status_a == "SUPERSEDED":
-            notes.append("Observation A is superseded historical data; use the current replacement where available.")
+            notes.append(
+                "Observation A is superseded historical data; use the current replacement where available."
+            )
         if superseded_b or status_b == "SUPERSEDED":
-            notes.append("Observation B is superseded historical data; use the current replacement where available.")
+            notes.append(
+                "Observation B is superseded historical data; use the current replacement where available."
+            )
 
     # Step 1: Check if properties are the same
     if prop_a != prop_b:
@@ -265,9 +273,11 @@ def assess_comparability(
             conversion_factor=_get_conversion_factor(unit_a, unit_b),
             conditions_match=False,
             notes=[
-                f"Measurements have different bases: '{measurement_basis_a}' vs "
-                f"'{measurement_basis_b}'. Conversion may be possible but "
-                f"conditions must be accounted for.",
+                (
+                    f"Measurements have different bases: '{measurement_basis_a}' vs "
+                    f"'{measurement_basis_b}'. Conversion may be possible but "
+                    f"conditions must be accounted for."
+                ),
             ],
         )
 
@@ -277,9 +287,13 @@ def assess_comparability(
         confidence_b = _extract_confidence(obs_b)
         below: list[str] = []
         if confidence_a is None or confidence_a < context.minimum_confidence:
-            below.append(f"Observation A ({confidence_a if confidence_a is not None else 'unavailable'})")
+            below.append(
+                f"Observation A ({confidence_a if confidence_a is not None else 'unavailable'})"
+            )
         if confidence_b is None or confidence_b < context.minimum_confidence:
-            below.append(f"Observation B ({confidence_b if confidence_b is not None else 'unavailable'})")
+            below.append(
+                f"Observation B ({confidence_b if confidence_b is not None else 'unavailable'})"
+            )
         if below:
             return PropertyComparison(
                 result=ComparabilityResult.NOT_COMPARABLE,
@@ -327,8 +341,10 @@ def assess_comparability(
             conditions_match=False,
             notes=[
                 *notes,
-                "Measurement methods or testing standards differ (or are unspecified); "
-                "comparability is conditional on verifying that the procedures are equivalent.",
+                (
+                    "Measurement methods or testing standards differ (or are unspecified); "
+                    "comparability is conditional on verifying that the procedures are equivalent."
+                ),
             ],
         )
     if condition_differences:
@@ -348,9 +364,11 @@ def assess_comparability(
             unit_b=unit_b,
             dimension_compat=dim_compat,
             notes=[
-                "One or both observations lack numeric values. "
-                "Comparability is possible in principle but not for "
-                "quantitative analysis.",
+                (
+                    "One or both observations lack numeric values. "
+                    "Comparability is possible in principle but not for "
+                    "quantitative analysis."
+                ),
             ],
         )
 
@@ -391,10 +409,14 @@ def assess_comparability(
         notes=[
             *notes,
             f"Properties '{prop_a}' are directly comparable.",
-            f"Units: '{unit_a}' vs '{unit_b}' - "
-            f"{'identical' if unit_compat else 'convertible'}.",
-            f"Conditions: '{measurement_basis_a}' vs '{measurement_basis_b}' - "
-            f"{'match' if basis_match else 'differ'}",
+            (
+                f"Units: '{unit_a}' vs '{unit_b}' - "
+                f"{'identical' if unit_compat else 'convertible'}."
+            ),
+            (
+                f"Conditions: '{measurement_basis_a}' vs '{measurement_basis_b}' - "
+                f"{'match' if basis_match else 'differ'}"
+            ),
         ],
     )
 
@@ -671,6 +693,4 @@ def _check_basis_compatibility(
         return False
     if basis_a.strip().lower() == basis_b.strip().lower():
         return True
-    if context.allow_different_conditions:
-        return True
-    return False
+    return bool(context.allow_different_conditions)

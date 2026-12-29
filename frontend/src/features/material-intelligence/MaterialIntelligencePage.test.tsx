@@ -169,6 +169,8 @@ const statistics: ProfileStatistics = {
   mean: 3.925,
   median: 3.925,
   std_dev: 2.086,
+  q1: 3.1875,
+  q3: 4.6625,
   iqr: 1.475,
   percentiles: { '10': 2.745, '25': 3.1875, '50': 3.925, '75': 4.6625, '90': 5.07 },
   sample_exclusion_reason: 'superseded_observation',

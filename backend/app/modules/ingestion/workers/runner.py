@@ -6,8 +6,11 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+from app.models.malware_scan import MalwareScanRecord
 from app.modules.ingestion.models.document import IndustrialDocument, ProcessingStatus
 from app.modules.ingestion.models.event import (
     DocumentProcessingEvent,
@@ -114,6 +117,26 @@ class IngestionJobRunner:
                 )
                 self._session.commit()
                 return self._fail_job(job, await_failure, started=time.perf_counter())
+
+            if get_settings().malware_scan_enabled:
+                clean_scan_id = self._session.execute(
+                    select(MalwareScanRecord.id).where(
+                        MalwareScanRecord.document_id == document.id,
+                        MalwareScanRecord.organisation_id == document.organisation_id,
+                        MalwareScanRecord.status == "CLEAN",
+                    )
+                ).scalar_one_or_none()
+                if clean_scan_id is None:
+                    scan_failure = ProcessingError(
+                        "malware_scan_required",
+                        "Document cannot be processed without a completed clean malware scan.",
+                        stage="MALWARE_SCAN",
+                        retryable=False,
+                    )
+                    self._session.commit()
+                    return self._fail_job(
+                        job, scan_failure, started=time.perf_counter()
+                    )
 
             document.processing_status = ProcessingStatus.PROCESSING
             self._add_event(

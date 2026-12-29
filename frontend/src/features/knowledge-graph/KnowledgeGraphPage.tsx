@@ -2,7 +2,7 @@ import { Network, Shield, Microscope } from 'lucide-react';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
-import { KnowledgeGraphExplorer } from './components/KnowledgeGraphExplorer';
+import { CytoscapeGraphExplorer } from './components/CytoscapeGraphExplorer';
 
 export function KnowledgeGraphPage() {
   return (
@@ -31,7 +31,7 @@ export function KnowledgeGraphPage() {
             <h3 className="text-xs font-mono font-medium uppercase tracking-tighter text-circuit-muted mb-3">
               Graph Explorer
             </h3>
-            <KnowledgeGraphExplorer />
+            <CytoscapeGraphExplorer />
           </div>
         </Card>
         <Card className="col-span-1 lg:col-span-1 p-4">

@@ -54,7 +54,10 @@ def test_registration_creates_organisation_admin_and_hashes_password(
     assert organisation.slug == "northwind-circular"
 
     audit_event = db_session.scalar(
-        select(AuditEvent).where(AuditEvent.action == "auth.registered")
+        select(AuditEvent).where(
+            AuditEvent.action == "auth.registered",
+            AuditEvent.entity_id == user.id,
+        )
     )
     assert audit_event is not None
     assert audit_event.entity_id == user.id
@@ -149,7 +152,11 @@ def test_duplicate_organisation_names_receive_unique_slugs(
     first = register_organisation(organisation_name="Shared Name")
     second = register_organisation(organisation_name="Shared Name")
 
+    from app.db.tenant import set_tenant_context
+
+    set_tenant_context(db_session, first["user"]["organisation_id"])
     first_org = db_session.get(Organisation, first["user"]["organisation_id"])
+    set_tenant_context(db_session, second["user"]["organisation_id"])
     second_org = db_session.get(Organisation, second["user"]["organisation_id"])
     assert first_org is not None and second_org is not None
     assert first_org.slug == "shared-name"

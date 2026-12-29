@@ -30,7 +30,9 @@ def upgrade() -> None:
         ),
         sa.Column("name", sa.String(length=255), nullable=False),
         sa.Column("description", sa.Text(), nullable=True),
-        sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.text("true")),
+        sa.Column(
+            "is_active", sa.Boolean(), nullable=False, server_default=sa.text("true")
+        ),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -116,7 +118,9 @@ def upgrade() -> None:
             ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("id", name="pk_material_concepts"),
-        sa.UniqueConstraint("canonical_code", name="uq_material_concepts_canonical_code"),
+        sa.UniqueConstraint(
+            "canonical_code", name="uq_material_concepts_canonical_code"
+        ),
     )
     op.create_index(
         "ix_material_concepts_canonical_code",
@@ -183,7 +187,8 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_material_aliases"),
         sa.UniqueConstraint(
-            "material_concept_id", "alias_name",
+            "material_concept_id",
+            "alias_name",
             name="uq_material_aliases_concept_alias",
         ),
     )
@@ -353,7 +358,9 @@ def upgrade() -> None:
         sa.Column("from_unit_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("to_unit_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("conversion_factor", sa.Float(), nullable=False),
-        sa.Column("offset_constant", sa.Float(), nullable=True, server_default=sa.text("0")),
+        sa.Column(
+            "offset_constant", sa.Float(), nullable=True, server_default=sa.text("0")
+        ),
         sa.Column("conversion_type", sa.String(length=64), nullable=False),
         sa.Column(
             "is_reversible",
@@ -460,7 +467,9 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.PrimaryKeyConstraint("id", name="pk_material_property_definitions"),
-        sa.UniqueConstraint("property_code", name="uq_material_property_definitions_code"),
+        sa.UniqueConstraint(
+            "property_code", name="uq_material_property_definitions_code"
+        ),
     )
     op.create_index(
         "ix_material_property_definitions_property_code",

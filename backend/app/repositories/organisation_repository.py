@@ -40,3 +40,6 @@ class OrganisationRepository:
         self._session.add(organisation)
         self._session.flush()
         return organisation
+
+    def list_all(self) -> list[Organisation]:
+        return list(self._session.scalars(select(Organisation)))

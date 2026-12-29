@@ -73,55 +73,72 @@ class MaterialPropertyObservation(Base, TimestampMixin):
         nullable=False,
     )
     property_name: Mapped[str] = mapped_column(
-        String(255), nullable=False,
+        String(255),
+        nullable=False,
     )
     canonical_property: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     raw_value: Mapped[str] = mapped_column(
-        Text, nullable=False,
+        Text,
+        nullable=False,
     )
     numeric_value: Mapped[float | None] = mapped_column(
-        Float, nullable=True,
+        Float,
+        nullable=True,
     )
     text_value: Mapped[str | None] = mapped_column(
-        Text, nullable=True,
+        Text,
+        nullable=True,
     )
     boolean_value: Mapped[bool | None] = mapped_column(
-        Boolean, nullable=True,
+        Boolean,
+        nullable=True,
     )
     raw_unit: Mapped[str | None] = mapped_column(
-        String(64), nullable=True,
+        String(64),
+        nullable=True,
     )
     canonical_unit: Mapped[str | None] = mapped_column(
-        String(64), nullable=True,
+        String(64),
+        nullable=True,
     )
     normalised_value: Mapped[float | None] = mapped_column(
-        Float, nullable=True,
+        Float,
+        nullable=True,
     )
     measurement_basis: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     measurement_method: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     test_standard: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     sample_identifier: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     sample_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     measurement_date: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True,
+        DateTime(timezone=True),
+        nullable=True,
     )
     observed_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False,
+        DateTime(timezone=True),
+        nullable=False,
     )
     source_type: Mapped[str | None] = mapped_column(
-        String(100), nullable=True,
+        String(100),
+        nullable=True,
     )
     evidence_record_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
@@ -148,13 +165,21 @@ class MaterialPropertyObservation(Base, TimestampMixin):
         nullable=False,
     )
     facility_reference: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     observation_status: Mapped[str] = mapped_column(
-        String(64), nullable=False,
+        String(64),
+        nullable=False,
     )
     confidence_score: Mapped[float | None] = mapped_column(
-        Float, nullable=True,
+        Float,
+        nullable=True,
+    )
+    below_detection: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text("false"),
     )
     measurement_condition_id: Mapped[uuid.UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),
@@ -166,7 +191,8 @@ class MaterialPropertyObservation(Base, TimestampMixin):
     )
     # For soft deletion / supersession support
     is_superseded: Mapped[bool] = mapped_column(
-        Boolean, nullable=False,
+        Boolean,
+        nullable=False,
         server_default=text("false"),
     )
     superseded_by_version_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -179,22 +205,22 @@ class MaterialPropertyObservation(Base, TimestampMixin):
     )
 
     # Relationships
-    material_profile: Mapped["MaterialProfile"] = relationship(
+    material_profile: Mapped[MaterialProfile] = relationship(
         back_populates="observations",
     )
-    material_concept: Mapped["MaterialConcept"] = relationship(
+    material_concept: Mapped[MaterialConcept] = relationship(
         back_populates="observations",
         foreign_keys=[material_concept_id],
     )
-    property_definition: Mapped["PropertyDefinition"] = relationship(
+    property_definition: Mapped[PropertyDefinition] = relationship(
         back_populates="observations",
         foreign_keys=[property_definition_id],
     )
-    measurement_condition: Mapped["MeasurementCondition | None"] = relationship(
+    measurement_condition: Mapped[MeasurementCondition | None] = relationship(
         foreign_keys=[measurement_condition_id],
         uselist=False,
     )
-    versions: Mapped[list["ObservationVersion"]] = relationship(
+    versions: Mapped[list[ObservationVersion]] = relationship(
         back_populates="observation",
         foreign_keys="ObservationVersion.observation_id",
         cascade="all, delete-orphan",

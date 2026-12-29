@@ -69,6 +69,7 @@ export interface ApplicationRequirement {
   description: string | null;
   requirement_type: RequirementType;
   property_definition_id: string | null;
+  standard_clause_id: string | null;
   required_value: string | null;
   required_unit: string | null;
   min_value: number | null;
@@ -89,6 +90,7 @@ export interface ApplicationRequirementCreateInput {
   description?: string | null;
   requirement_type?: RequirementType;
   property_definition_id?: string | null;
+  standard_clause_id?: string | null;
   required_value?: string | null;
   required_unit?: string | null;
   min_value?: number | null;
@@ -106,6 +108,7 @@ export interface ApplicationRequirementUpdateInput {
   description?: string | null;
   requirement_type?: RequirementType;
   property_definition_id?: string | null;
+  standard_clause_id?: string | null;
   required_value?: string | null;
   required_unit?: string | null;
   min_value?: number | null;
@@ -125,6 +128,11 @@ export interface ApplicationRequirementAssessment {
   requirement_code: string | null;
   requirement_name: string | null;
   requirement_type: string | null;
+  // Structured link to the governed standard clause (standard -> edition -> clause).
+  standard_clause_id: string | null;
+  standard_id: string | null;
+  standard_edition: string | null;
+  standard_clause: string | null;
   outcome: SuitabilityOutcome;
   comparability_grade: ComparabilityGrade | null;
   observation_id: string | null;
@@ -198,3 +206,64 @@ export const COMPARABILITY_GRADE_LABELS: Record<ComparabilityGrade, string> = {
   INCOMPARABLE: 'Incomparable',
   UNKNOWN: 'Unknown',
 };
+
+export interface ApplicationRequirementVersion {
+  id: string;
+  requirement_id: string;
+  version_number: number;
+  snapshot_data: Record<string, unknown> | null;
+  changed_by_user_id: string | null;
+  change_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApplicationRequirementVersionListResponse {
+  items: ApplicationRequirementVersion[];
+  total: number;
+}
+
+export interface RequirementVersionCreateRequest {
+  change_reason?: string;
+}
+
+export interface MultiApplicationComparisonRequest {
+  material_profile_id: string;
+  application_ids: string[];
+}
+
+export interface MultiApplicationComparisonApplicationResult {
+  assessment: MaterialApplicationSuitability;
+  requirement_assessments: ApplicationRequirementAssessment[];
+}
+
+export interface MultiApplicationComparisonResponse {
+  material_profile_id: string;
+  results: MultiApplicationComparisonApplicationResult[];
+}
+
+export type AssessmentPassFailStatus =
+  | 'PASS'
+  | 'FAIL'
+  | 'INCOMPLETE'
+  | 'REQUIRES_REVIEW'
+  | 'NOT_APPLICABLE';
+
+export function outcomeToPassFailStatus(
+  outcome: SuitabilityOutcome | null,
+  isMandatory: boolean
+): AssessmentPassFailStatus {
+  if (!outcome) return 'INCOMPLETE';
+  switch (outcome) {
+    case 'SATISFIED':
+      return 'PASS';
+    case 'PARTIALLY_SATISFIED':
+      return isMandatory ? 'REQUIRES_REVIEW' : 'PASS';
+    case 'NOT_SATISFIED':
+      return 'FAIL';
+    case 'EVIDENCE_MISSING':
+      return 'INCOMPLETE';
+    case 'REQUIRES_TECHNICAL_REVIEW':
+      return 'REQUIRES_REVIEW';
+  }
+}

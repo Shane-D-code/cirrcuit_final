@@ -197,9 +197,20 @@ class GraphRelationshipService:
         )
         return relationship
 
-    def get_relationship(self, relationship_id: UUID) -> GraphRelationship:
+    def get_relationship(
+        self, relationship_id: UUID, organisation_id: UUID | None = None
+    ) -> GraphRelationship:
         relationship = self._relationships.get_by_id(relationship_id)
         if relationship is None:
+            raise NotFoundError(
+                "graph_relationship_not_found", "Graph relationship not found."
+            )
+        # Organisation-scoped relationships are visible only to their owning org.
+        if (
+            relationship.organisation_id is not None
+            and organisation_id is not None
+            and relationship.organisation_id != organisation_id
+        ):
             raise NotFoundError(
                 "graph_relationship_not_found", "Graph relationship not found."
             )

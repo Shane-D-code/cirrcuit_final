@@ -1,32 +1,50 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/utils/cn';
 
-type BadgeVariant = 'neutral' | 'emerald' | 'lime' | 'cyan' | 'amber' | 'danger';
+export type BadgeVariant = 
+  | 'neutral' 
+  | 'sage' 
+  | 'pink' 
+  | 'cyan' 
+  | 'success' 
+  | 'warning' 
+  | 'error'
+  | 'emerald'
+  | 'green'
+  | 'amber'
+  | 'lime'
+  | 'danger'
+  | 'indigo'
+  | 'muted';
 
 interface BadgeProps {
-  variant?: BadgeVariant;
   children: ReactNode;
+  variant?: BadgeVariant;
   className?: string;
+  icon?: ReactNode;
 }
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  neutral: 'border-circuit-border-strong bg-circuit-raised text-circuit-muted',
-  emerald: 'border-circuit-emerald/30 bg-circuit-emerald/10 text-emerald-300',
-  lime: 'border-circuit-lime/30 bg-circuit-lime/10 text-lime-300',
-  cyan: 'border-circuit-cyan/25 bg-circuit-cyan/10 text-cyan-300',
-  amber: 'border-circuit-amber/30 bg-circuit-amber/10 text-amber-300',
-  danger: 'border-circuit-danger/30 bg-circuit-danger/10 text-red-300',
+  neutral: 'badge-neutral',
+  sage: 'badge-sage',
+  pink: 'badge-pink',
+  cyan: 'badge-cyan',
+  success: 'badge-success',
+  emerald: 'badge-success',
+  green: 'badge-success',
+  lime: 'badge-sage',
+  warning: 'badge-warning',
+  amber: 'badge-warning',
+  error: 'badge-error',
+  danger: 'badge-error',
+  indigo: 'badge-cyan',
+  muted: 'badge-neutral',
 };
 
-export function Badge({ variant = 'neutral', children, className }: BadgeProps) {
+export function Badge({ children, variant = 'neutral', className, icon }: BadgeProps) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em]',
-        VARIANT_CLASSES[variant],
-        className,
-      )}
-    >
+    <span className={cn('badge-base', VARIANT_CLASSES[variant], className)}>
+      {icon && <span className="shrink-0" aria-hidden="true">{icon}</span>}
       {children}
     </span>
   );

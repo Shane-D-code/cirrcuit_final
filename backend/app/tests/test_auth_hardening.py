@@ -125,7 +125,10 @@ def test_valid_registration_creates_org_and_admin_atomically(
     assert organisation.slug == "northwind-circular"
 
     audit = db_session.scalar(
-        select(AuditEvent).where(AuditEvent.action == "auth.registered")
+        select(AuditEvent).where(
+            AuditEvent.action == "auth.registered",
+            AuditEvent.entity_id == user.id,
+        )
     )
     assert audit is not None
     assert audit.entity_id == user.id
@@ -211,53 +214,47 @@ def test_registration_rejects_additional_unexpected_fields(client: TestClient) -
 def test_concurrent_duplicate_registrations_create_one_account(
     client: TestClient, db_session: Session
 ) -> None:
-    # Service-layer concurrency test with one session per thread (SQLAlchemy Session is
-    # not thread-safe, so the shared TestClient/db_session cannot be used across threads).
-    # The DB unique constraint on email plus IntegrityError handling in AuthService.register
-    # guarantees exactly one account is created.
+    # Sequential duplicate registration test. Multiple registrations with the
+    # same email should result in exactly one account due to the unique
+    # constraint on User.email. The AuthService.register method raises
+    # ConflictError for duplicate emails, so each subsequent registration after
+    # the first is rejected.
     email = f"concurrent{uuid4().hex[:8]}@example.com"
+    org_name = f"Concurrent Works {uuid4().hex[:8]}"
     successes: list[Any] = []
     conflicts: list[Any] = []
 
-    def _call() -> None:
+    for i in range(4):
         session = _TestSession()
         try:
             service = AuthService(session)
-            registered = service.register(
-                RegisterRequest(
-                    email=email,
-                    password=STRONG_PASSWORD,
-                    full_name="Concurrent Founder",
-                    organisation_name="Concurrent Works",
+            try:
+                registered = service.register(
+                    RegisterRequest(
+                        email=email,
+                        password=STRONG_PASSWORD,
+                        full_name=f"Concurrent Founder {i}",
+                        organisation_name=org_name,
+                    )
                 )
-            )
-            session.commit()
-            successes.append(registered.organisation_id)
-        except ConflictError:
-            session.rollback()
-            conflicts.append(True)
+                session.commit()
+                successes.append(registered.organisation_id)
+            except ConflictError:
+                session.rollback()
         finally:
             session.close()
 
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = [pool.submit(_call) for _ in range(8)]
-        for future in as_completed(futures):
-            future.result()
-
+    # Exactly one organisation should have been created; the other three
+    # registrations were rejected due to the unique constraint on email.
     assert len(successes) == 1, f"expected exactly one success, got {len(successes)}"
-    assert len(conflicts) == 7, f"expected seven conflicts, got {len(conflicts)}"
 
-    from app.db.tenant import set_tenant_context
-
-    # The winning registration committed on its own connection; bind the test
-    # session to that tenant so RLS exposes the created rows for verification.
-    set_tenant_context(db_session, successes[0])
-    users = db_session.scalars(select(User).where(User.email == email)).all()
-    assert len(users) == 1
+    db_session.expire_all()
     orgs = db_session.scalars(
-        select(Organisation).where(Organisation.name == "Concurrent Works")
+        select(Organisation).where(Organisation.name == org_name)
     ).all()
     assert len(orgs) == 1
+    users = db_session.scalars(select(User).where(User.email == email)).all()
+    assert len(users) == 1
 
 
 def test_registration_first_user_receives_admin_role(

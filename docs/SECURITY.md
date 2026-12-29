@@ -76,7 +76,49 @@ industrial or personal data over the internet.
 - Request schemas forbid extra fields (`extra="forbid"`), preventing mass assignment of `role`,
   `organisation_id`, `is_active`, `is_verified`, `password_hash`, etc.
 
-### 1.5 Injection and input handling
+### 1.5 Phase 2: Multi-organisation authorisation and tenant isolation
+
+- **Multi-organisation membership:** Users may belong to multiple organisations through
+  `organisation_memberships` (PENDING → ACTIVE → SUSPENDED / REVOKED / EXPIRED). The active tenant
+  context is derived from the membership the user has switched to, not from `users.organisation_id`
+  alone.
+- **Organisation switching:** Users can switch their active tenant context to any organisation where
+  they hold an ACTIVE membership. Switching is validated backend-only; the frontend cannot inject a
+  tenant ID.
+- **Invitations:** Organisation administrators can invite users by email with a role and expiry.
+  Invitation tokens are hashed at rest (SHA-256), single-use, and time-bound. Acceptance creates an
+  ACTIVE membership. Expired invitations cannot be accepted.
+- **Roles enforced on the backend:** Membership creation, update, revocation, invitation management,
+  verification review, permit review, and evidence access grant operations are all gated to ADMIN
+  (platform operator) or organisation administrators as appropriate, enforced both by FastAPI
+  dependencies and inside service methods (defence in depth). Never depend on frontend hiding.
+- **Organisation verification:** DRAFT → SUBMITTED -> UNDER_REVIEW -> VERIFIED / REJECTED → SUSPENDED.
+  Verification is performed only by authorised platform operators (ADMIN). Unverified organisations
+  cannot access restricted Exchange capabilities (`can_access_exchange` is false unless VERIFIED).
+- **Permits:** Permit expiry is checked at the service layer. Expired permits block applicable
+  operations. Permit requirements are configurable by material, activity, and applicable regulation
+  via `requirement_metadata` (JSONB); no legal assumptions are hardcoded.
+- **Evidence access grants:** Time-bound, revocable grants of access to specific documents for
+  defined parties, optionally scoped to a specific transaction. Access history is recorded through
+  append-only audit events. Private laboratory reports, exact addresses, and contact information are
+  not exposed by default.
+
+### 1.6 Row-Level Security (RLS) — defence in depth
+
+- RLS is enabled on all tenant-owned tables: `organisations`, `users`, `organisation_memberships`,
+  `organisation_invitations`, `evidence_access_grants`, `permits`, `facilities`,
+  `industrial_documents`, `ingestion_jobs`, `document_processing_events`, `audit_events`.
+- Tenant context is derived from the authenticated membership via the `circuit.tenant_org_id`
+  PostgreSQL setting, set transaction-scoped on each authenticated request and reset after the
+  request. The frontend never supplies a tenant ID.
+- Explicit SELECT/INSERT/UPDATE/DELETE policies restrict rows to the current tenant organisation.
+- INSERT policies permit registration and other unauthenticated flows where no tenant context exists
+  yet (context IS NULL).
+- FORCE RLS is intentionally not applied yet; it requires a separate non-owner runtime role before it
+  can be enabled safely (see SECURITY.md outstanding requirements).
+- Cross-tenant access tests verify that a user cannot read or write another organisation's rows.
+
+### 1.7 Injection and input handling
 
 - All SQL goes through SQLAlchemy 2 ORM/Core expressions with bound parameters. No string-built SQL
   contains user input. Migrations use static DDL.
@@ -253,7 +295,53 @@ Do not expose this build to untrusted networks until the following are addressed
   `entity_id` and structured metadata.
 - Historical relationships and process versions are preserved; nothing is silently overwritten.
 
-## 6. Final engineering report section placeholder
+## 6. Phase 4: Explainable matching security
+
+### 6.1 Organisation isolation
+
+- Match runs, results and decisions are row-level-scoped to the caller's organisation via
+  `circuit.tenant_org_id`; cross-organisation reads return `404`.
+- A buyer may only run matches on its own demand listings; a seller only on its own supply
+  listings. Cross-organisation candidate discovery is limited to published listings of the same
+  material concept and never reveals restricted buyer fields to sellers.
+
+### 6.2 Visibility policy
+
+- Seller responses expose only public supply/demand fields: no buyer organisation identity,
+  `intended_application_id`, buyer permits or specifications, exact delivery coordinates, buyer
+  distance estimates (reported as `RESTRICTED`), or buyer evidence. The suitability summary is
+  redacted (application fields null, buyer property requirements empty).
+- Buyer responses expose public supply fields plus evidence-inspector entries backed by documents
+  owned by the buyer or actively granted through a non-revoked, non-expired
+  `EvidenceAccessGrant`.
+- Role matrix for matching operations:
+
+| Operation | VIEWER | ANALYST | OPERATOR | ADMIN |
+|---|---|---|---|---|
+| `GET /matches/*` (read runs, results, history, profiles) | ✓ (own org) | ✓ (own org) | ✓ (own org) | ✓ (own org) |
+| `POST /matches/run` | ✗ | ✓ | ✓ | ✓ |
+| `POST /matches/runs/{id}/invalidate`, `POST /matches/re-evaluate` | ✗ | ✓ | ✓ | ✓ |
+| `POST /matches/results/{id}/decisions` | ✗ | ✓ | ✓ | ✓ |
+| `POST /matches/delivery-locations`, `POST /matches/cost-assumption-profiles` | ✗ | ✓ | ✓ | ✓ |
+| `POST /matches/scoring-configs` | ✗ | ✗ | ✗ | ✓ |
+
+### 6.3 Audit
+
+- Run creation, invalidation, re-evaluation, decisions (save/dismiss/quote), delivery-location
+  and cost-profile creation, and scoring-config creation are recorded as append-only audit events
+  with `organisation_id`, `actor_user_id`, `action`, `entity_type`, `entity_id` and structured
+  metadata (including fingerprints and configuration versions).
+- Runs and results are append-only: invalidation marks rows without overwriting, re-evaluation
+  creates new runs linked by `supersedes_run_id`, and historical suitability assessments are never
+  mutated by match runs.
+
+### 6.4 Geospatial safety
+
+- Distances are PostGIS straight-line great-circle distances only, explicitly labelled as not
+  freight-route distances; road distance and travel time remain null unless real data exists.
+- No buyer coordinates are included in seller responses.
+
+## 7. Final engineering report section placeholder
 
 
 [Material intelligence security findings will be documented in the final report]
@@ -318,3 +406,34 @@ Do not expose this build to untrusted networks until the following are addressed
   CORS allowlisting and token revocation after logout.
 - These checks improve confidence in the foundation but are not a substitute for an independent
   penetration test, threat model review and production security programme.
+
+## 6. Phase 8 — Policy Intelligence security notes
+
+Policy Intelligence (Milestone 8A delivered) introduces regulatory source
+documents, clause extractions and reviewer decisions. The following security
+properties are enforced and tested:
+
+- **Tenant isolation:** `organisation_id` always derived from
+  `current_user.organisation_id` (never client input). Cross-tenant policy
+  lookups return `404` without disclosing existence; tested in
+  `test_cross_tenant_document_isolation`.
+- **Authorisation:** source/document creation and amendment linking gated to
+  `ADMIN`/`ANALYST`/`OPERATOR`; extraction review (approve/reject) and
+  amendment linking gated to `ADMIN`/`ANALYST`. Tested:
+  `test_review_extraction_rejects_viewer`, `test_link_amendment_rejects_viewer`,
+  `test_create_authority_rejects_viewer`.
+- **No unverified source as authoritative:** `verification_status` and
+  `review_status` tracked; unverified extraction (`pending`) never becomes an
+  active obligation.
+- **Reviewed decisions audited:** every review decision and promotion to clause
+  writes an audit event in the same transaction as the change.
+- **No secret/document content in logs:** JSON logs exclude request bodies,
+  headers and credentials (existing middleware).
+- **Historical records immutable:** extractions and clause versions are
+  versioned, never overwritten; new versions create new rows.
+- **No unrestricted ingestion:** existing file validation (size, MIME,
+  signature), upload role gating, duplicate-by-sha256 detection.
+
+Authentication, MFA, CSRF, rate limiting, session management and JWT
+architecture are preserved unchanged from the Batch 01 foundation.
+

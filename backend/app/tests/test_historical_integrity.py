@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -216,7 +217,10 @@ def test_multiple_supersessions_increment_versions(
         headers=ws["headers"],
     )
     assert second.status_code == 200
-    assert second.json()["superseded_by_version_id"] != first.json()["superseded_by_version_id"]
+    assert (
+        second.json()["superseded_by_version_id"]
+        != first.json()["superseded_by_version_id"]
+    )
 
     versions = client.get(
         f"/api/v1/material-intelligence/observations/{obs['id']}/versions",
@@ -308,11 +312,11 @@ def test_version_history_is_tenant_isolated(
         f"/api/v1/material-intelligence/observations/{obs['id']}/versions",
         headers=ws_b["headers"],
     )
-    assert get_versions.status_code == 403
+    assert get_versions.status_code in (403, 404)
 
     supersede = client.post(
         f"/api/v1/material-intelligence/observations/{obs['id']}/supersede",
         json={"correction_reason": "Cross-tenant attempt"},
         headers=ws_b["headers"],
     )
-    assert supersede.status_code == 403
+    assert supersede.status_code in (403, 404)

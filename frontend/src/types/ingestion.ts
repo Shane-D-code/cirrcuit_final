@@ -148,6 +148,12 @@ export const FORMAT_LABELS: Record<DocumentFormat, string> = {
   CSV: 'CSV dataset',
 };
 
+export interface IngestionDocumentUpdateInput {
+  document_category?: string | null;
+  description?: string | null;
+  source_reference?: string | null;
+}
+
 export function formatForFile(file: File): DocumentFormat | null {
   const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
   switch (extension) {
@@ -189,6 +195,9 @@ export interface ExtractedProperty {
   page_number?: number | null;
   table_identifier?: string | null;
   confidence: number;
+  /** ML validation checks: grounding / unit / physical, each 'passed' | 'failed' | 'not checked'. */
+  check_results?: Record<string, unknown> | null;
+  model_revision?: string | null;
 }
 
 export interface EvidenceRecord {
@@ -209,6 +218,7 @@ export interface ExtractionResult {
   id: string;
   document_id: string;
   status: ExtractionStatus;
+  review_status?: string | null;
   extractor_version: string;
   extraction_version: string;
   started_at?: string | null;

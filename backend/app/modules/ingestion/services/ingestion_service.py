@@ -3,6 +3,8 @@ from __future__ import annotations
 import hashlib
 import logging
 import math
+import os
+import shutil
 import tempfile
 import uuid
 from dataclasses import dataclass
@@ -16,6 +18,13 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError, ConflictError, ForbiddenError, NotFoundError
+from app.core.malware_scan import (
+    ClamAVScanner,
+    MalwareScanner,
+    MalwareScannerUnavailable,
+    ScanResult,
+)
+from app.models.malware_scan import MalwareScanRecord
 from app.models.user import User, UserRole
 from app.modules.ingestion.models.document import (
     DocumentFormat,
@@ -40,6 +49,7 @@ from app.modules.ingestion.repositories import (
 from app.modules.ingestion.schemas.document import (
     IngestionDocumentList,
     IngestionDocumentRead,
+    IngestionDocumentUpdate,
 )
 from app.modules.ingestion.schemas.event import ProcessingEventRead
 from app.modules.ingestion.schemas.job import IngestionJobList, IngestionJobRead
@@ -72,10 +82,14 @@ class UploadResult:
 
 class IngestionService:
     def __init__(
-        self, session: Session, storage: DocumentStorage | None = None
+        self,
+        session: Session,
+        storage: DocumentStorage | None = None,
+        scanner: MalwareScanner | None = None,
     ) -> None:
         self._session = session
         self._storage = storage or get_document_storage()
+        self._scanner = scanner
         self._documents = IndustrialDocumentRepository(session)
         self._jobs = IngestionJobRepository(session)
         self._events = DocumentProcessingEventRepository(session)
@@ -156,6 +170,66 @@ class IngestionService:
         assert temp_path is not None
         return temp_path, size, digest.hexdigest()
 
+    def _quarantine_file(
+        self,
+        source: Path,
+        *,
+        organisation_id: uuid.UUID,
+        scan_id: uuid.UUID,
+        filename: str,
+    ) -> str:
+        """Copy an infected upload into the isolated quarantine area (0600)."""
+        storage_root = get_settings().document_storage_path.resolve()
+        quarantine_dir = (
+            storage_root / "quarantine" / str(organisation_id) / str(scan_id)
+        )
+        quarantine_dir.mkdir(parents=True, exist_ok=True)
+        target = quarantine_dir / "original"
+        temp = quarantine_dir / f".{scan_id}.tmp"
+        try:
+            shutil.copyfile(source, temp)
+            os.chmod(temp, 0o600)
+            os.replace(temp, target)
+        finally:
+            temp.unlink(missing_ok=True)
+        return str(target.relative_to(storage_root))
+
+    def _record_scan(
+        self,
+        *,
+        actor: User,
+        filename: str,
+        checksum: str,
+        size_bytes: int,
+        result: ScanResult | None,
+        status: str,
+        document_id: uuid.UUID | None,
+        detail: str | None = None,
+        quarantine_key: str | None = None,
+        record_id: uuid.UUID | None = None,
+    ) -> MalwareScanRecord:
+        now = datetime.now(UTC)
+        record = MalwareScanRecord(
+            id=record_id or uuid.uuid4(),
+            organisation_id=actor.organisation_id,
+            document_id=document_id,
+            filename=filename,
+            sha256_checksum=checksum,
+            size_bytes=size_bytes,
+            status=status,
+            engine=result.engine if result else "clamav",
+            engine_version=result.engine_version if result else None,
+            signature=result.signature if result else None,
+            detail=detail
+            if detail is not None
+            else (result.detail if result else None),
+            quarantine_key=quarantine_key,
+            scanned_at=now,
+        )
+        self._session.add(record)
+        self._session.flush()
+        return record
+
     # ------------------------------------------------------------------ upload
     def upload_document(
         self,
@@ -230,6 +304,117 @@ class IngestionService:
                 )
 
             document_id = uuid.uuid4()
+            clean_scan_record: MalwareScanRecord | None = None
+
+            # Malware scan gate: when enabled (mandatory in production), files
+            # must receive an explicit CLEAN verdict before storage/queueing.
+            if settings.malware_scan_enabled:
+                scanner = self._scanner or ClamAVScanner.from_settings(settings)
+                try:
+                    scan_result = scanner.scan_with_retries(temp_path)
+                except MalwareScannerUnavailable as exc:
+                    self._record_scan(
+                        actor=actor,
+                        filename=validated.original_filename,
+                        checksum=streamed_checksum,
+                        size_bytes=validated.size_bytes,
+                        result=None,
+                        status="ERROR",
+                        document_id=None,
+                        detail=str(exc),
+                    )
+                    record_audit_event(
+                        self._session,
+                        organisation_id=actor.organisation_id,
+                        actor_user_id=actor.id,
+                        action="document.malware_scan_unavailable",
+                        entity_type="industrial_document",
+                        entity_id=document_id,
+                        metadata={
+                            "filename": validated.original_filename,
+                            "sha256_checksum": streamed_checksum,
+                            "error": str(exc),
+                        },
+                    )
+                    self._session.commit()
+                    raise AppError(
+                        status_code=503,
+                        code="malware_scan_unavailable",
+                        message=(
+                            "The document could not be scanned for malware. "
+                            "Please try again later."
+                        ),
+                    ) from exc
+
+                if scan_result.status == "INFECTED":
+                    scan_id = uuid.uuid4()
+                    quarantine_key = self._quarantine_file(
+                        temp_path,
+                        organisation_id=actor.organisation_id,
+                        scan_id=scan_id,
+                        filename=validated.original_filename,
+                    )
+                    self._record_scan(
+                        actor=actor,
+                        filename=validated.original_filename,
+                        checksum=streamed_checksum,
+                        size_bytes=validated.size_bytes,
+                        result=scan_result,
+                        status="INFECTED",
+                        document_id=None,
+                        detail=scan_result.detail,
+                        quarantine_key=quarantine_key,
+                        record_id=scan_id,
+                    )
+                    record_audit_event(
+                        self._session,
+                        organisation_id=actor.organisation_id,
+                        actor_user_id=actor.id,
+                        action="document.malware_detected",
+                        entity_type="industrial_document",
+                        entity_id=scan_id,
+                        metadata={
+                            "filename": validated.original_filename,
+                            "sha256_checksum": streamed_checksum,
+                            "signature": scan_result.signature,
+                            "quarantine_key": quarantine_key,
+                        },
+                    )
+                    self._session.commit()
+                    raise AppError(
+                        status_code=422,
+                        code="malware_detected",
+                        message="The uploaded file was rejected by malware scanning.",
+                    )
+
+                if scan_result.status != "CLEAN":
+                    self._record_scan(
+                        actor=actor,
+                        filename=validated.original_filename,
+                        checksum=streamed_checksum,
+                        size_bytes=validated.size_bytes,
+                        result=scan_result,
+                        status="ERROR",
+                        document_id=None,
+                        detail=scan_result.detail,
+                    )
+                    self._session.commit()
+                    raise AppError(
+                        status_code=503,
+                        code="malware_scan_unavailable",
+                        message="The document could not be scanned for malware.",
+                    )
+
+                clean_scan_record = self._record_scan(
+                    actor=actor,
+                    filename=validated.original_filename,
+                    checksum=streamed_checksum,
+                    size_bytes=validated.size_bytes,
+                    result=scan_result,
+                    status="CLEAN",
+                    document_id=None,
+                )
+
             try:
                 with open(temp_path, "rb") as stream:
                     stored = self._storage.save(
@@ -286,6 +471,8 @@ class IngestionService:
                     source_reference=(source_reference or "").strip() or None,
                 )
                 self._documents.add(document)
+                if clean_scan_record is not None:
+                    clean_scan_record.document_id = document.id
 
                 self._add_event(
                     self._session,
@@ -537,6 +724,47 @@ class IngestionService:
             )
             self._session.commit()
             self._session.refresh(document)
+        return self.get_document(actor, document_id)
+
+    def update_document(
+        self,
+        actor: User,
+        document_id: uuid.UUID,
+        update_data: IngestionDocumentUpdate,
+    ) -> IngestionDocumentRead:
+        """Update mutable document metadata.
+
+        Only ``document_category``, ``description`` and ``source_reference``
+        may be changed. Identity fields are immutable.
+        """
+        self._require_role(actor, MANAGE_ROLES)
+        document = self._documents.get_for_organisation(
+            actor.organisation_id, document_id
+        )
+        if document is None:
+            raise NotFoundError("document_not_found", "Document not found.")
+
+        changed_fields: list[str] = []
+        update_dict = update_data.model_dump(exclude_unset=True)
+        for field, value in update_dict.items():
+            if hasattr(document, field) and getattr(document, field) != value:
+                setattr(document, field, value)
+                changed_fields.append(field)
+
+        if changed_fields:
+            document.updated_at = datetime.now(UTC)
+            record_audit_event(
+                self._session,
+                organisation_id=actor.organisation_id,
+                actor_user_id=actor.id,
+                action="document.metadata_updated",
+                entity_type="industrial_document",
+                entity_id=document.id,
+                metadata={"changed_fields": changed_fields},
+            )
+            self._session.commit()
+            self._session.refresh(document)
+
         return self.get_document(actor, document_id)
 
     def delete_document(self, actor: User, document_id: uuid.UUID) -> None:

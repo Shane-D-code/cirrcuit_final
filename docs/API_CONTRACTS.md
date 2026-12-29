@@ -1032,7 +1032,224 @@ pathway.
 }
 ```
 
-## 10. Token lifecycle summary
+## 10. Phase 2: Organisation Governance Endpoints
+
+All endpoints below require authentication unless noted. Organisation scope is always derived from
+the authenticated user's membership; client-supplied `organisation_id` values are validated against
+the caller's memberships and never trusted blindly.
+
+### `GET /memberships`
+
+List memberships for the caller's organisation (or all memberships if `organisation_id` omitted and
+caller is ADMIN).
+
+**Query:** `organisation_id` (optional UUID)
+
+**200 OK** — array of `MembershipRead`
+
+### `GET /memberships/me`
+
+List the caller's active memberships across all organisations.
+
+**200 OK** — array of `MembershipRead`
+
+### `POST /memberships`
+
+Create a membership. Requires ADMIN.
+
+**Request:** `MembershipCreate` (`user_id`, `organisation_id`, `role?`, `status?`, `expires_at?`)
+
+**201 Created** — `MembershipRead`
+
+### `PATCH /memberships/{membership_id}`
+
+Update a membership status or role. Requires ADMIN of the membership's organisation.
+
+**Request:** `MembershipUpdate` (`status?`, `role?`, `expires_at?`)
+
+**200 OK** — `MembershipRead`
+
+### `POST /memberships/{membership_id}/revoke`
+
+Revoke a membership (status → REVOKED). Requires ADMIN. Cannot revoke own membership.
+
+**200 OK** — `MembershipRead`
+
+### `POST /memberships/switch`
+
+Switch the caller's active tenant context to an organisation where they hold an ACTIVE membership.
+
+**Request:** `MembershipSwitch` (`organisation_id`)
+
+**200 OK** — `{ organisation_id, membership_id, role, message }`
+
+### `GET /invitations`
+
+List invitations for an organisation. Requires membership in that organisation.
+
+**Query:** `organisation_id` (UUID)
+
+**200 OK** — array of `InvitationRead`
+
+### `GET /invitations/pending`
+
+List pending (unexpired, unaccepted) invitations for an organisation.
+
+**Query:** `organisation_id` (UUID)
+
+**200 OK** — array of `InvitationRead`
+
+### `POST /invitations`
+
+Create an invitation. Requires ADMIN. Returns the raw token once (out-of-band delivery).
+
+**Request:** `InvitationCreate` (`email`, `role?`, `expires_in_days?`)
+
+**201 Created** — `{ invitation: InvitationRead, token, message }`
+
+### `POST /invitations/accept`
+
+Accept an invitation. Creates an ACTIVE membership for the accepting user.
+
+**Request:** `InvitationAccept` (`token`)
+
+**200 OK** — `{ membership_id, organisation_id, role, message }`
+
+### `POST /invitations/{invitation_id}/revoke`
+
+Revoke (delete) an invitation. Requires ADMIN.
+
+**204 No Content**
+
+### `GET /verification/me`
+
+Get the caller's organisation verification status.
+
+**200 OK** — `OrganisationVerificationRead`
+
+### `GET /verification/{organisation_id}`
+
+Get an organisation's verification status. Requires ADMIN or membership.
+
+**200 OK** — `OrganisationVerificationRead`
+
+### `POST /verification/submit`
+
+Submit the caller's organisation for verification (DRAFT → SUBMITTED).
+
+**Request:** `OrganisationVerificationSubmit` (legal_name, registration_number, organisation_type,
+registered_address, contact_email, contact_phone, verification_documents?)
+
+**200 OK** — `OrganisationVerificationRead`
+
+### `POST /verification/{organisation_id}/start-review`
+
+Start reviewing a submitted organisation (SUBMITTED → UNDER_REVIEW). Platform operators only.
+
+**200 OK** — `OrganisationVerificationRead`
+
+### `POST /verification/{organisation_id}/review`
+
+Review (approve/reject) an organisation (UNDER_REVIEW → VERIFIED / REJECTED / SUSPENDED).
+Platform operators only.
+
+**Request:** `OrganisationVerificationReview` (verification_status, rejection_reason?, reviewer_notes?)
+
+**200 OK** — `OrganisationVerificationRead`
+
+### `GET /verification/queue`
+
+List organisations awaiting verification review (SUBMITTED by default). Platform operators only.
+
+**Query:** `status` (optional)
+
+**200 OK** — array of `OrganisationVerificationRead`
+
+### `GET /permits`
+
+List permits for an organisation.
+
+**Query:** `organisation_id` (optional UUID)
+
+**200 OK** — array of `PermitRead`
+
+### `GET /permits/{permit_id}`
+
+Get a permit by ID. Requires membership in the permit's organisation.
+
+**200 OK** — `PermitRead`
+
+### `POST /permits`
+
+Create a permit for a facility. Requires membership in the facility's organisation.
+
+**Request:** `PermitCreate` (facility_id, permit_type, permit_reference, issuing_authority,
+issue_date, expiry_date, supporting_document_id?, review_status?, requirement_metadata?)
+
+**201 Created** — `PermitRead`
+
+### `PATCH /permits/{permit_id}`
+
+Update a permit. Requires membership in the permit's organisation.
+
+**Request:** `PermitUpdate`
+
+**200 OK** — `PermitRead`
+
+### `POST /permits/{permit_id}/review`
+
+Review a permit (APPROVED / REJECTED). Platform operators only.
+
+**Request:** `PermitReview` (review_status, rejection_reason?)
+
+**200 OK** — `PermitRead`
+
+### `GET /permits/expiring`
+
+List permits expiring within N days. Platform operators only.
+
+**Query:** `days` (1–365, default 30)
+
+**200 OK** — array of `PermitRead`
+
+### `GET /permits/expired`
+
+List expired permits. Platform operators only.
+
+**200 OK** — array of `PermitRead`
+
+### `GET /evidence-access-grants`
+
+List access grants for a document. Requires document ownership.
+
+**Query:** `document_id` (UUID)
+
+**200 OK** — array of `EvidenceAccessGrantRead`
+
+### `GET /evidence-access-grants/active`
+
+List active (non-revoked, non-expired) access grants for a document. Requires document ownership.
+
+**Query:** `document_id` (UUID)
+
+**200 OK** — array of `EvidenceAccessGrantRead`
+
+### `POST /evidence-access-grants`
+
+Grant access to a document for a party. Requires document ownership.
+
+**Request:** `EvidenceAccessGrantCreate` (document_id, grantee_organisation_id,
+grantee_user_id?, transaction_id?, expires_in_days?)
+
+**201 Created** — `EvidenceAccessGrantRead`
+
+### `POST /evidence-access-grants/{grant_id}/revoke`
+
+Revoke an evidence access grant. Requires the granting organisation.
+
+**204 No Content**
+
+## 11. Token lifecycle summary
 
 ```text
 POST /auth/login
@@ -1054,7 +1271,7 @@ Access tokens are stateless and expire after `ACCESS_TOKEN_EXPIRE_MINUTES` (defa
 organisation active status are re-checked from the database on every authenticated request, so
 deactivation takes effect immediately even if an access token has not yet expired.
 
-## 11. Frontend contract mapping
+## 12. Frontend contract mapping
 
 | Frontend module | Endpoint(s) |
 |---|---|
@@ -1069,7 +1286,117 @@ deactivation takes effect immediately even if an access token has not yet expire
 `http://localhost:8000/api/v1`). If backend ports change, update `VITE_API_BASE_URL`,
 `FRONTEND_URL` and `CORS_ORIGINS` together.
 
-## 12. Contract evolution rules
+## 12. Phase 4: Explainable matching endpoints
+
+All endpoints live under `/api/v1/matches` and require authentication. Organisation scope is
+derived from the authenticated user; a caller can only create runs on its own listings and can only
+read runs/results/decisions belonging to its organisation.
+
+### `POST /matches/run`
+
+Execute a deterministic explainable matching run. Roles: ADMIN, ANALYST, OPERATOR. Audited.
+
+Request:
+- `perspective` ("BUYER"|"SELLER", required)
+- `demand_listing_id` (UUID, required for BUYER) — must be owned by the caller's organisation
+- `supply_listing_id` (UUID, required for SELLER) — must be owned by the caller's organisation
+- `cost_assumption_profile_id` (UUID) or inline `cost_assumptions` (currency,
+  freight_rate_per_tonne_km, handling_cost_per_tonne, tax_rate_percent,
+  supplier_contribution_per_tonne, supplier_contribution_confirmed); mutually exclusive
+- `max_distance_km` (number > 0, optional; buyer perspective; PostGIS straight-line, labelled)
+- `config_version` (string, optional; defaults to the active scoring configuration)
+- `trigger` ("MANUAL"|"REEVALUATION", default MANUAL), `supersedes_run_id` (UUID, optional)
+
+Response: `MatchRun` with `results` — each result carries `eligibility_status`, `rank`,
+`ranking_score`, `ranking_components` (null when not eligible), `positive_reasons`,
+`negative_reasons`, `missing_information`, `eligibility_checks`, `suitability_summary`,
+`delivered_cost`, `distance_estimate`, `evidence_inspector`, listing/material snapshots and
+`source_fingerprint`.
+
+### `GET /matches/runs`
+
+List the organisation's runs (query: `status`, `perspective`, `limit`).
+
+### `GET /matches/runs/{run_id}`
+
+Get a run with its results.
+
+### `POST /matches/runs/{run_id}/invalidate`
+
+Invalidate a run with reason (audited). Body: `{ "reason": string }`. Results are marked but
+never overwritten.
+
+### `GET /matches/re-evaluation-check`
+
+List runs whose stored input fingerprint differs from the current fingerprint of their candidates
+(evidence, listings, requirements, permits, cost assumptions) — i.e. stale runs requiring
+re-evaluation.
+
+### `POST /matches/re-evaluate`
+
+Invalidate stale runs and create fresh linked runs (`trigger = REEVALUATION`,
+`supersedes_run_id`). Audited. Never overwrites.
+
+### `GET /matches/recommended`
+
+Eligible, ranked matches from a given `run_id` or the latest completed run. Optional `min_score`
+(0–100) and `limit`.
+
+### `GET /matches/results/{result_id}`
+
+Full explainable match result including suitability summary, delivered cost, distance estimate,
+evidence inspector and decision history. Seller perspective redacts buyer-restricted fields.
+
+### `GET /matches/compare?result_ids=...`
+
+Side-by-side comparison of 2–4 results. Rejects any technically ineligible result (400/422).
+
+### `POST /matches/results/{result_id}/decisions`
+
+Record SAVED / DISMISSED / QUOTE_REQUESTED (audited). QUOTE_REQUESTED generates a quote reference
+server-side when none is supplied.
+
+### `GET /matches/results/{result_id}/decisions`
+
+Decision history for a result.
+
+### `GET /matches/delivery-locations`, `POST`, `PATCH /{id}`
+
+Organisation-scoped delivery locations (name, address, coordinates). Coordinates are required for
+distance queries.
+
+### `GET /matches/nearby-supply`
+
+Published supply listings within `radius_km` of a delivery location (PostGIS `ST_DWithin`);
+distances are straight-line and labelled as such.
+
+### `GET /matches/cost-assumption-profiles`, `POST`
+
+Organisation-scoped delivered-cost assumptions (currency, freight rate per tonne-km, handling per
+tonne, tax rate %, supplier contribution per tonne). No rates are hardcoded by the engine.
+
+### `GET /matches/scoring-configs`, `POST`
+
+Immutable, versioned scoring configurations. POST (ADMIN only) creates and activates a new version;
+weights must be exactly the documented component keys, non-negative and sum to 1.0. Assumptions
+(documented, e.g. `timing_ideal_lead_days`, `run_ttl_hours`) are stored with each version.
+
+### `GET /matches/scoring-configs` — baseline seeded configuration
+
+`phase4.default.v1`: evidence 0.20, quality 0.20, cost 0.20, distance 0.15, quantity 0.10,
+timing 0.10, delivery_constraints 0.05; assumptions `timing_ideal_lead_days: 30`,
+`run_ttl_hours: 24`.
+
+### Visibility policy
+
+- Seller view: public supply/demand fields only; no buyer organisation identity,
+  `intended_application_id`, buyer permits/specifications, exact delivery coordinates or buyer
+  distance. Suitability summary is redacted (application fields null, buyer property requirements
+  empty).
+- Buyer view: own demand listing restricted fields plus public supply fields; evidence inspector
+  entries only for evidence owned by the buyer or actively granted via `EvidenceAccessGrant`.
+
+## 13. Contract evolution rules
 
 - Additive fields may be introduced within `/api/v1`; clients must ignore unknown response fields
   (TypeScript types describe the fields they consume).
@@ -1078,3 +1405,111 @@ deactivation takes effect immediately even if an access token has not yet expire
 - New errors must use `AppError` subclasses so the envelope, request ID and logging stay consistent.
 - New protected endpoints must depend on `CurrentUser`/`AdminUser` or `require_roles(...)` and derive
   organisation scope from the authenticated user only.
+
+## 14. Policy Intelligence — `/api/v1/policy/*` (Phase 8, Milestone 8A)
+
+All endpoints are organisation-scoped: `organisation_id` is derived from the
+authenticated user (`current_user.organisation_id`), never from client input.
+Cross-tenant lookups return `404` without disclosing existence. Global
+reference records (`organisation_id IS NULL`) are visible to every
+organisation. Write roles: `ADMIN`, `ANALYST`, `OPERATOR`; review roles:
+`ADMIN`, `ANALYST`.
+
+### `POST /policy/authorities` — register a regulatory authority
+Body: `{ name, jurisdiction?, authority_type?, source_tier?, verification_status?, contact_metadata?, organisation_id? }`.
+Response: `RegulatoryAuthorityRead` (201). Role: write.
+
+### `GET /policy/authorities` — list authorities
+Query: `search`, `jurisdiction`, `verification_status`, `limit`, `offset`.
+Response: `RegulatoryAuthorityRead[]`.
+
+### `GET /policy/authorities/{id}` — get an authority
+Response: `RegulatoryAuthorityRead` or `404`.
+
+### `PATCH /policy/authorities/{id}` — update an authority
+Body: `RegulatoryAuthorityUpdateInput` (`extra="forbid"`). Response: `RegulatoryAuthorityRead`. Role: write.
+
+### `POST /policy/sources` — register a source repository
+Body: `{ authority_id, name, url, access_terms?, rate_limit_guidance?, reliability_score? }`.
+Response: `RegulatorySourceRead` (201). Role: write. The authority must be
+visible to the caller's organisation.
+
+### `GET /policy/sources` — list sources
+Query: `authority_id`, `limit`, `offset`. Response: `RegulatorySourceRead[]`.
+
+### `GET /policy/sources/{id}` — get a source
+Response: `RegulatorySourceRead` or `404`.
+
+### `PATCH /policy/sources/{id}` — update a source
+Body: `RegulatorySourceUpdateInput`. Role: write.
+
+### `POST /policy/documents` — register a policy document
+Body: `{ document_id, title, issuing_authority_id?, document_type, jurisdiction?,
+  publication_date?, effective_date?, source_url?, sha256_checksum?,
+  storage_key?, verification_status?, review_status?, supersedes_document_id?,
+  organisation_id? }`. `document_type` is one of ACT/RULE/GAZETTE_NOTIFICATION/
+  AMENDMENT/GOVERNMENT_ORDER/DIRECTION/CIRCULAR/REGULATORY_GUIDELINE/
+  TECHNICAL_STANDARD/DRAFT_NOTIFICATION/CONSENT_PERMIT_REQUIREMENT/
+  OFFICIAL_ADMINISTRATIVE_PUBLICATION. Duplicate `document_id` per organisation
+  → `409 duplicate_document`. Response: `PolicyDocumentRead` (201). Role: write.
+
+### `GET /policy/documents` — list documents
+Query: `search`, `document_type`, `jurisdiction`, `verification_status`,
+`review_status`, `issuing_authority_id`, `effective_from`, `effective_to`,
+`limit`, `offset`. Response: `PolicyDocumentRead[]`.
+
+### `GET /policy/documents/{id}` — get a document
+Response: `PolicyDocumentRead` or `404`.
+
+### `PATCH /policy/documents/{id}` — update a document
+Body: `PolicyDocumentUpdateInput`. Response: `PolicyDocumentRead`. Role: write.
+
+### `POST /policy/documents/{id}/versions` — record a document version
+Body: `{ snapshot_data?, version_number?, effective_period_start?,
+  effective_period_end?, change_summary? }`. Response: `PolicyDocumentVersionRead`
+(201). Role: write.
+
+### `POST /policy/documents/{id}/amendments` — link an amendment
+Body: `{ amended_document_id, amendment_type, changed_clauses_summary?,
+  legal_significance? }`. Both documents must be visible to the caller's
+  organisation. Response: `PolicyAmendmentRead` (201). Role: review
+  (ADMIN/ANALYST).
+
+### `POST /policy/clauses` — create a clause candidate
+Body: `PolicyClauseCreateInput`. Response: `PolicyClauseRead` (201). Role: write.
+
+### `GET /policy/clauses` — list clauses
+Query: `document_id`, `clause_type`, `review_status`, `verification_status`,
+`limit`, `offset`. Response: `PolicyClauseRead[]`.
+
+### `POST /policy/extractions` — create a candidate extraction
+Body: `PolicyExtractionCreateInput` (extractor_version, extraction_version,
+candidate_data, confidence_score, provenance). Response: `PolicyExtractionRead`
+(201). Role: write. Unverified extractions are candidates only.
+
+### `GET /policy/extractions` — list extractions
+Query: `document_id`, `review_status`, `limit`, `offset`.
+
+### `GET /policy/extractions/pending-review` — review queue
+Extractions with `review_status` in `pending`, `completed`, `review_required`.
+
+### `GET /policy/extractions/{id}` — get an extraction
+Response: `PolicyExtractionRead` or `404`.
+
+### `PATCH /policy/extractions/{id}` — update an extraction
+Body: `PolicyExtractionUpdateInput` (reviewer corrections). Role: review.
+
+### `POST /policy/extractions/{id}/review` — review an extraction
+Body: `{ decision: approved|rejected|review_required, decision_reason?,
+  corrected_data? }`. One decision per extraction; original extraction output
+  preserved; audited. Response: `PolicyExtractionRead`. Role: review
+  (ADMIN/ANALYST).
+
+### `GET /policy/extractions/{id}/reviews` — review history
+Response: `ExtractionReviewRead[]`.
+
+### `POST /policy/extractions/{id}/promote` — promote to verified clause
+Body: `{ clause_reference, clause_type, clause_text, clause_title?,
+  page_number?, section_heading? }`. Only an approved extraction may be
+  promoted. Response: `{ clause: PolicyClauseRead }` (201). Role: review.
+

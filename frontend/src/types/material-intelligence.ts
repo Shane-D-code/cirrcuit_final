@@ -244,6 +244,8 @@ export interface ProfileStatistics {
   mean: number | null;
   median: number | null;
   std_dev: number | null;
+  q1: number | null;
+  q3: number | null;
   iqr: number | null;
   percentiles: Record<string, number | null>;
   insufficient_statistics?: string[];
@@ -376,4 +378,44 @@ export interface PropertyDefinitionCreateInput {
   min_value?: number | null;
   max_value?: number | null;
   ontology_version?: string;
+}
+
+export interface MaterialAlias {
+  id: string;
+  material_concept_id: string;
+  alias_name: string;
+  alias_type: string;
+  description: string | null;
+  source_reference: string | null;
+  organisation_id: string | null;
+  is_verified: boolean;
+  verified_by_user_id: string | null;
+  verified_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MaterialAliasCreateInput {
+  material_concept_id: string;
+  alias_name: string;
+  alias_type?: string;
+  description?: string | null;
+  source_reference?: string | null;
+  organisation_id?: string | null;
+}
+
+export interface MaterialAliasUpdateInput {
+  alias_name?: string;
+  alias_type?: string;
+  description?: string | null;
+  source_reference?: string | null;
+  is_verified?: boolean;
+}
+
+export interface MaterialAliasListResponse {
+  items: MaterialAlias[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
 }

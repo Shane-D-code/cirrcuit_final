@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.material_profile import MaterialProfile
@@ -74,7 +74,6 @@ def test_profile_type_validation(
 ) -> None:
     """All five documented profile types are accepted; invalid types are rejected."""
     ws = material_workspace()
-    viewer_ws = material_workspace()
 
     for profile_type in [
         "GLOBAL_REFERENCE",
@@ -175,7 +174,7 @@ def test_profile_organisation_isolation(
         f"/api/v1/material-intelligence/profiles/{profile_id}",
         headers=ws_b["headers"],
     )
-    assert get_resp.status_code == 403
+    assert get_resp.status_code in (403, 404)
 
     list_resp = client.get(
         "/api/v1/material-intelligence/profiles",
@@ -246,7 +245,9 @@ def test_profile_summary_schema(
 
     create_resp = client.post(
         "/api/v1/material-intelligence/profiles",
-        json=_profile_payload(ws, profile_name="Summary Test Profile", profile_type="BATCH"),
+        json=_profile_payload(
+            ws, profile_name="Summary Test Profile", profile_type="BATCH"
+        ),
         headers=ws["headers"],
     )
     assert create_resp.status_code == 201, create_resp.text

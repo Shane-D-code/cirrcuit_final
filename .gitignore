@@ -37,5 +37,10 @@ coverage/
 .vscode/
 *.swp
 
-# Uploaded document storage and test artifacts
-storage/
+# Uploaded document storage and test artifacts (runtime data directory only,
+# not the backend/app/modules/ingestion/storage source module).
+/storage/
+
+# RC3 validation evidence and datasets (runtime data, not version-controlled)
+/data/
+/datasets/

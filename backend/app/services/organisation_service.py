@@ -1,10 +1,12 @@
 import uuid
 
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError
 from app.core.security import slugify
+from app.db.tenant import set_tenant_context
 from app.models.organisation import Organisation
 from app.models.user import User, UserRole
 from app.repositories.organisation_repository import OrganisationRepository
@@ -27,14 +29,25 @@ class OrganisationService:
             )
 
         if payload.slug is not None:
-            if self._organisations.slug_exists(payload.slug):
+            if self._session.execute(
+                text("SELECT circuit_auth_slug_exists(:slug)"),
+                {"slug": payload.slug},
+            ).scalar_one():
                 raise ConflictError(
                     "organisation_slug_taken",
                     "An organisation with this slug already exists.",
                 )
             slug = payload.slug
         else:
-            slug = self._organisations.generate_unique_slug(slugify(payload.name))
+            base_slug = slugify(payload.name)
+            slug = base_slug
+            suffix = 1
+            while self._session.execute(
+                text("SELECT circuit_auth_slug_exists(:slug)"),
+                {"slug": slug},
+            ).scalar_one():
+                suffix += 1
+                slug = f"{base_slug}-{suffix}"
 
         try:
             organisation = self._organisations.add(
@@ -63,7 +76,11 @@ class OrganisationService:
                 "An organisation with this slug already exists.",
             ) from exc
 
-        self._session.refresh(organisation)
+        set_tenant_context(self._session, organisation.id)
+        try:
+            self._session.refresh(organisation)
+        finally:
+            set_tenant_context(self._session, actor.organisation_id)
         return organisation
 
     def get_me(self, actor: User) -> Organisation:

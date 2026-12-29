@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
 
+from app.core.config import get_settings
 from app.core.exceptions import error_payload
 from app.core.logging import request_id_context
 
@@ -15,13 +16,29 @@ logger = logging.getLogger("circuit.http")
 
 _REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
+# Content Security Policy for the API / SPA. Locks down frame/object sources
+# and inline script. The frontend is served from the same origin; Swagger UI is
+# restricted in production (see deployment guide).
+_CSP_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self'; "
+    "img-src 'self' data:; "
+    "connect-src 'self'; "
+    "font-src 'self'; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'none';"
+)
+
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
     """Adds request correlation, access logging and baseline security headers."""
 
-    def __init__(self, app, *, hsts: bool = False) -> None:  # type: ignore[no-untyped-def]
+    def __init__(self, app, *, hsts: bool = False, csp: bool = False):  # type: ignore[no-untyped-def]
         super().__init__(app)
         self._hsts = hsts
+        self._csp = csp
 
     async def dispatch(
         self, request: Request, call_next: RequestResponseEndpoint
@@ -81,8 +98,13 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         response.headers["Permissions-Policy"] = (
             "camera=(), microphone=(), geolocation=()"
         )
+        # Cache-control: never store authenticated/API responses.
+        if request.url.path.startswith(get_settings().api_prefix):
+            response.headers["Cache-Control"] = "private, no-store, no-transform"
         if self._hsts:
             response.headers["Strict-Transport-Security"] = (
                 "max-age=63072000; includeSubDomains"
             )
+        if self._csp:
+            response.headers["Content-Security-Policy"] = _CSP_POLICY
         return response

@@ -28,7 +28,11 @@ def upgrade() -> None:
             server_default=sa.text("gen_random_uuid()"),
             nullable=False,
         ),
-        sa.Column("material_property_observation_id", postgresql.UUID(as_uuid=True), nullable=False),
+        sa.Column(
+            "material_property_observation_id",
+            postgresql.UUID(as_uuid=True),
+            nullable=False,
+        ),
         sa.Column("temperature_celsius", sa.Float(), nullable=True),
         sa.Column("pressure_pa", sa.Float(), nullable=True),
         sa.Column("moisture_basis", sa.String(length=50), nullable=True),
@@ -103,7 +107,9 @@ def upgrade() -> None:
         sa.Column("observed_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("source_type", sa.String(length=100), nullable=True),
         sa.Column("evidence_id", postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column("extraction_version_id", postgresql.UUID(as_uuid=True), nullable=True),
+        sa.Column(
+            "extraction_version_id", postgresql.UUID(as_uuid=True), nullable=True
+        ),
         sa.Column("organisation_id", postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column("facility_reference", sa.String(length=255), nullable=True),
         sa.Column("review_status", sa.String(length=64), nullable=False),

@@ -24,7 +24,14 @@ def upgrade() -> None:
     # PostGIS extension skipped in this environment; will be added separately
     # when geospatial facility features are implemented.
     op.execute(
-        "CREATE TYPE user_role AS ENUM ('ADMIN', 'ANALYST', 'OPERATOR', 'VIEWER')"
+        """
+        DO $$
+        BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'user_role') THEN
+                CREATE TYPE user_role AS ENUM ('ADMIN', 'ANALYST', 'OPERATOR', 'VIEWER');
+            END IF;
+        END $$;
+        """
     )
     user_role = postgresql.ENUM(*USER_ROLE_VALUES, name="user_role", create_type=False)
 

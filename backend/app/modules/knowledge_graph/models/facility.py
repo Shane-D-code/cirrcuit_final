@@ -18,6 +18,7 @@ from uuid import UUID
 
 from sqlalchemy import (
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Index,
@@ -29,6 +30,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
+from app.db.geography import GEOGRAPHY_EXPRESSION, GeographyPoint
 
 if TYPE_CHECKING:  # pragma: no cover - type checking only
     from app.models.organisation import Organisation
@@ -57,6 +59,11 @@ class Facility(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         Index("ix_facilities_status", "status"),
         Index("ix_facilities_type", "facility_type"),
         Index("ix_facilities_sector", "industrial_sector"),
+        Index(
+            "ix_facilities_location_geography",
+            "location_geography",
+            postgresql_using="gist",
+        ),
     )
 
     organisation_id: Mapped[UUID] = mapped_column(
@@ -78,6 +85,11 @@ class Facility(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     city: Mapped[str | None] = mapped_column(String(100), nullable=True)
     latitude: Mapped[float | None] = mapped_column(nullable=True)
     longitude: Mapped[float | None] = mapped_column(nullable=True)
+    location_geography: Mapped[object | None] = mapped_column(
+        GeographyPoint(),
+        Computed(GEOGRAPHY_EXPRESSION, persisted=True),
+        nullable=True,
+    )
     status: Mapped[str] = mapped_column(
         String(32), nullable=False, server_default=text("'ACTIVE'")
     )

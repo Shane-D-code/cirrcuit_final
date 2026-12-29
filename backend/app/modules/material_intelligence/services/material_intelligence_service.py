@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import uuid
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -29,7 +29,6 @@ from app.modules.material_intelligence.repositories.observation_version_reposito
     ObservationVersionRepository,
 )
 from app.modules.material_intelligence.services.property_comparability import (
-    ComparabilityResult,
     ComparisonContext,
     DimensionCompatibility,
     _check_dimension_compatibility,
@@ -66,7 +65,7 @@ class MaterialIntelligenceService:
         created_by: uuid.UUID | None = None,
     ) -> MaterialProfile:
         """Create a new material profile."""
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         profile = MaterialProfile(
             material_concept_id=material_concept_id,
             profile_type=profile_type,
@@ -186,7 +185,7 @@ class MaterialIntelligenceService:
         for key, value in kwargs.items():
             if hasattr(profile, key):
                 setattr(profile, key, value)
-        profile.updated_at = datetime.now(timezone.utc)
+        profile.updated_at = datetime.now(UTC)
         profile = self._profile_repo.update(profile)
         self._session.commit()
         return profile
@@ -227,7 +226,7 @@ class MaterialIntelligenceService:
         """Create a new material property observation."""
         if organisation_id is None:
             raise ValueError("organisation_id is required")
-        observed_at = observed_at or datetime.now(timezone.utc)
+        observed_at = observed_at or datetime.now(UTC)
 
         observation = MaterialPropertyObservation(
             material_profile_id=material_profile_id,
@@ -288,6 +287,17 @@ class MaterialIntelligenceService:
         """Get recent observations for a profile."""
         return self._observation_repo.get_recent_by_profile(profile_id, limit)
 
+    def count_pending_reviews(self, organisation_id: uuid.UUID) -> int:
+        """Count observations awaiting review (UNVERIFIED or PENDING_REVIEW)
+        across all profiles in the organisation."""
+        stmt = select(func.count(MaterialPropertyObservation.id)).where(
+            MaterialPropertyObservation.organisation_id == organisation_id,
+            MaterialPropertyObservation.observation_status.in_(
+                ["UNVERIFIED", "PENDING_REVIEW"]
+            ),
+        )
+        return int(self._session.scalar(stmt) or 0)
+
     def update_observation(
         self, observation: MaterialPropertyObservation, **kwargs: Any
     ) -> MaterialPropertyObservation:
@@ -335,7 +345,7 @@ class MaterialIntelligenceService:
             confidence_score=observation.confidence_score,
             correction_reason=correction_reason,
             corrected_by_user_id=corrected_by_user_id,
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         )
         return self._version_repo.create(version)
 
@@ -424,7 +434,7 @@ class MaterialIntelligenceService:
 
         def _tz(dt: datetime | None) -> datetime | None:
             if dt is not None and dt.tzinfo is None:
-                return dt.replace(tzinfo=timezone.utc)
+                return dt.replace(tzinfo=UTC)
             return dt
 
         status_filter = status or "VERIFIED"
@@ -433,11 +443,7 @@ class MaterialIntelligenceService:
 
         def _effective_date(obs: MaterialPropertyObservation) -> datetime | None:
             """Prefer measurement/sample date, falling back to observed_at."""
-            return _tz(
-                obs.measurement_date
-                or obs.sample_date
-                or obs.observed_at
-            )
+            return _tz(obs.measurement_date or obs.sample_date or obs.observed_at)
 
         def _empty_stats(
             *,
@@ -457,9 +463,7 @@ class MaterialIntelligenceService:
                 "unit": target_unit,
                 "units": [target_unit] if target_unit else [],
                 "measurement_basis": (
-                    chosen_basis
-                    if chosen_basis is not None
-                    else measurement_basis
+                    chosen_basis if chosen_basis is not None else measurement_basis
                 ),
                 "count": 0,
                 "observation_count": 0,
@@ -482,15 +486,11 @@ class MaterialIntelligenceService:
                 "conversion_factors": [],
                 "statistical_method": "descriptive_statistics_sample",
                 "applicable_filters": {
-                    "organisation": (
-                        str(organisation_id) if organisation_id else None
-                    ),
+                    "organisation": (str(organisation_id) if organisation_id else None),
                     "measurement_basis": measurement_basis,
                     "selected_measurement_basis": chosen_basis,
                     "property_definition_id": (
-                        str(property_definition_id)
-                        if property_definition_id
-                        else None
+                        str(property_definition_id) if property_definition_id else None
                     ),
                     "status": status_filter,
                     "start_date": start_dt.isoformat() if start_dt else None,
@@ -569,9 +569,9 @@ class MaterialIntelligenceService:
             result = _empty_stats(reason_counts=dict(reason_counts))
             result["excluded_count"] = sum(reason_counts.values())
             result["sample_exclusion_reason"] = "all_observations_excluded_by_filters"
-            result["exclusion_reasons"] = (
-                reasons or ["all_observations_excluded_by_filters"]
-            )
+            result["exclusion_reasons"] = reasons or [
+                "all_observations_excluded_by_filters"
+            ]
             return result
 
         # Group by property name and target the best-represented property.
@@ -582,9 +582,7 @@ class MaterialIntelligenceService:
             key = name.lower()
             grouped[key].append(obs)
             display_names.setdefault(key, name)
-        selected_key = sorted(
-            grouped, key=lambda key: (-len(grouped[key]), key)
-        )[0]
+        selected_key = min(grouped, key=lambda key: (-len(grouped[key]), key))
         selected_obs = grouped[selected_key]
         selected_property = display_names[selected_key]
         excluded_property = len(filtered_candidates) - len(selected_obs)
@@ -602,9 +600,9 @@ class MaterialIntelligenceService:
             unit for unit in (_obs_unit(obs) for obs in selected_obs) if unit
         )
         if unit_counts:
-            target_unit = sorted(
+            target_unit = min(
                 unit_counts.items(), key=lambda item: (-item[1], item[0])
-            )[0][0]
+            )[0]
         else:
             target_unit = None
 
@@ -625,9 +623,10 @@ class MaterialIntelligenceService:
                 unit_compatible.append(obs)
                 continue
             dim = _check_dimension_compatibility(selected_property, unit, target_unit)
-            if dim == DimensionCompatibility.CONVERTIBLE and _get_conversion_factor(
-                unit, target_unit
-            ) is not None:
+            if (
+                dim == DimensionCompatibility.CONVERTIBLE
+                and _get_conversion_factor(unit, target_unit) is not None
+            ):
                 unit_compatible.append(obs)
             else:
                 excluded_units += 1
@@ -646,9 +645,9 @@ class MaterialIntelligenceService:
                 if obs.measurement_basis
             )
             if basis_counts:
-                chosen_basis = sorted(
+                chosen_basis = min(
                     basis_counts.items(), key=lambda item: (-item[1], str(item[0]))
-                )[0][0]
+                )[0]
                 basis_compatible = [
                     obs
                     for obs in unit_compatible
@@ -679,9 +678,9 @@ class MaterialIntelligenceService:
                 if "excluded_by_filters" in reasons
                 else (reasons[0] if reasons else "all_observations_excluded_by_filters")
             )
-            result["exclusion_reasons"] = (
-                reasons or ["all_observations_excluded_by_filters"]
-            )
+            result["exclusion_reasons"] = reasons or [
+                "all_observations_excluded_by_filters"
+            ]
             return result
 
         conversion_factors: list[dict[str, Any]] = []
@@ -741,17 +740,13 @@ class MaterialIntelligenceService:
             if n % 2 == 1:
                 median_val = sorted_values[n // 2]
             else:
-                median_val = (
-                    sorted_values[n // 2 - 1] + sorted_values[n // 2]
-                ) / 2
+                median_val = (sorted_values[n // 2 - 1] + sorted_values[n // 2]) / 2
         if n >= 3:
             assert mean_val is not None
             variance = sum((v - mean_val) ** 2 for v in values) / (n - 1)
             std_dev = math.sqrt(variance)
         if n >= 4:
-            iqr = percentile(sorted_values, 0.75) - percentile(
-                sorted_values, 0.25
-            )
+            iqr = percentile(sorted_values, 0.75) - percentile(sorted_values, 0.25)
         if n >= 5:
             percentiles: dict[str, float | None] = {
                 "10": percentile(sorted_values, 0.10),
@@ -829,9 +824,7 @@ class MaterialIntelligenceService:
                 "measurement_basis": measurement_basis,
                 "selected_measurement_basis": chosen_basis,
                 "property_definition_id": (
-                    str(property_definition_id)
-                    if property_definition_id
-                    else None
+                    str(property_definition_id) if property_definition_id else None
                 ),
                 "status": status_filter,
                 "start_date": start_dt.isoformat() if start_dt else None,
@@ -874,7 +867,9 @@ class MaterialIntelligenceService:
                     MaterialPropertyObservation.material_profile_id == profile_id,
                     MaterialPropertyObservation.is_superseded.is_(False),
                     or_(
-                        MaterialPropertyObservation.measurement_condition_id.isnot(None),
+                        MaterialPropertyObservation.measurement_condition_id.isnot(
+                            None
+                        ),
                         MeasurementCondition.id.isnot(None),
                     ),
                 )
@@ -897,15 +892,11 @@ class MaterialIntelligenceService:
 
         names = [(obs.property_name or "").lower() for obs in observations]
         methods = [
-            obs
-            for obs in observations
-            if obs.measurement_method or obs.test_standard
+            obs for obs in observations if obs.measurement_method or obs.test_standard
         ]
 
         def _has_any(keywords: list[str]) -> bool:
-            return any(
-                any(keyword in name for keyword in keywords) for name in names
-            )
+            return any(any(keyword in name for keyword in keywords) for name in names)
 
         dimensions = {
             "chemical_composition": _has_any(
@@ -963,9 +954,7 @@ class MaterialIntelligenceService:
                     "storage",
                 ]
             )
-            or any(
-                obs.facility_reference is not None for obs in observations
-            ),
+            or any(obs.facility_reference is not None for obs in observations),
             "measurement_methods": len(methods) > 0,
             "provenance": observations_with_provenance > 0,
             "measurement_conditions": observations_with_conditions > 0,
@@ -985,9 +974,7 @@ class MaterialIntelligenceService:
         score_components: list[float] = []
         if total_observations > 0:
             score_components.append(30.0)
-            score_components.append(
-                25.0 * (verified_observations / total_observations)
-            )
+            score_components.append(25.0 * (verified_observations / total_observations))
             score_components.append(
                 25.0 * (observations_with_conditions / total_observations)
             )

@@ -43,8 +43,15 @@ def upgrade() -> None:
             postgresql.UUID(as_uuid=True),
             nullable=True,
         ),
-        sa.Column("is_active", sa.Boolean(), nullable=False, server_default=sa.text("true")),
-        sa.Column("ontology_version", sa.String(length=64), nullable=False, server_default=sa.text("'1.0'")),
+        sa.Column(
+            "is_active", sa.Boolean(), nullable=False, server_default=sa.text("true")
+        ),
+        sa.Column(
+            "ontology_version",
+            sa.String(length=64),
+            nullable=False,
+            server_default=sa.text("'1.0'"),
+        ),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -128,7 +135,9 @@ def upgrade() -> None:
         sa.Column("required_unit", sa.String(length=64), nullable=True),
         sa.Column("min_value", sa.Float(), nullable=True),
         sa.Column("max_value", sa.Float(), nullable=True),
-        sa.Column("is_mandatory", sa.Boolean(), nullable=False, server_default=sa.text("true")),
+        sa.Column(
+            "is_mandatory", sa.Boolean(), nullable=False, server_default=sa.text("true")
+        ),
         sa.Column("test_method", sa.String(length=255), nullable=True),
         sa.Column("test_standard", sa.String(length=255), nullable=True),
         sa.Column("measurement_basis", sa.String(length=50), nullable=True),
@@ -284,7 +293,8 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_material_application_suitability"),
         sa.UniqueConstraint(
-            "material_profile_id", "application_id",
+            "material_profile_id",
+            "application_id",
             name="uq_material_application_suitability_profile_app",
         ),
     )
@@ -348,7 +358,12 @@ def upgrade() -> None:
         sa.Column("rationale", sa.Text(), nullable=True),
         sa.Column("uncertainty_notes", sa.Text(), nullable=True),
         sa.Column("further_testing_required", sa.Text(), nullable=True),
-        sa.Column("review_status", sa.String(length=64), nullable=False, server_default=sa.text("'UNREVIEWED'")),
+        sa.Column(
+            "review_status",
+            sa.String(length=64),
+            nullable=False,
+            server_default=sa.text("'UNREVIEWED'"),
+        ),
         sa.Column("reviewed_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
         sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
@@ -432,24 +447,73 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_app_req_assessments_observation_id", table_name="application_requirement_assessments")
-    op.drop_index("ix_app_req_assessments_outcome", table_name="application_requirement_assessments")
-    op.drop_index("ix_app_req_assessments_requirement_id", table_name="application_requirement_assessments")
-    op.drop_index("ix_app_req_assessments_suitability_id", table_name="application_requirement_assessments")
+    op.drop_index(
+        "ix_app_req_assessments_observation_id",
+        table_name="application_requirement_assessments",
+    )
+    op.drop_index(
+        "ix_app_req_assessments_outcome",
+        table_name="application_requirement_assessments",
+    )
+    op.drop_index(
+        "ix_app_req_assessments_requirement_id",
+        table_name="application_requirement_assessments",
+    )
+    op.drop_index(
+        "ix_app_req_assessments_suitability_id",
+        table_name="application_requirement_assessments",
+    )
     op.drop_table("application_requirement_assessments")
-    op.drop_index("ix_material_application_suitability_assessed_at", table_name="material_application_suitability")
-    op.drop_index("ix_material_application_suitability_org_id", table_name="material_application_suitability")
-    op.drop_index("ix_material_application_suitability_application_id", table_name="material_application_suitability")
-    op.drop_index("ix_material_application_suitability_profile_id", table_name="material_application_suitability")
+    op.drop_index(
+        "ix_material_application_suitability_assessed_at",
+        table_name="material_application_suitability",
+    )
+    op.drop_index(
+        "ix_material_application_suitability_org_id",
+        table_name="material_application_suitability",
+    )
+    op.drop_index(
+        "ix_material_application_suitability_application_id",
+        table_name="material_application_suitability",
+    )
+    op.drop_index(
+        "ix_material_application_suitability_profile_id",
+        table_name="material_application_suitability",
+    )
     op.drop_table("material_application_suitability")
-    op.drop_index("ix_application_requirements_is_mandatory", table_name="application_requirements")
-    op.drop_index("ix_application_requirements_property_definition_id", table_name="application_requirements")
-    op.drop_index("ix_application_requirements_requirement_type", table_name="application_requirements")
-    op.drop_index("ix_application_requirements_requirement_code", table_name="application_requirements")
-    op.drop_index("ix_application_requirements_application_id", table_name="application_requirements")
+    op.drop_index(
+        "ix_application_requirements_is_mandatory",
+        table_name="application_requirements",
+    )
+    op.drop_index(
+        "ix_application_requirements_property_definition_id",
+        table_name="application_requirements",
+    )
+    op.drop_index(
+        "ix_application_requirements_requirement_type",
+        table_name="application_requirements",
+    )
+    op.drop_index(
+        "ix_application_requirements_requirement_code",
+        table_name="application_requirements",
+    )
+    op.drop_index(
+        "ix_application_requirements_application_id",
+        table_name="application_requirements",
+    )
     op.drop_table("application_requirements")
-    op.drop_index("ix_industrial_applications_is_active", table_name="industrial_applications")
-    op.drop_index("ix_industrial_applications_scope", table_name="industrial_applications")
-    op.drop_index("ix_industrial_applications_organisation_id", table_name="industrial_applications")
-    op.drop_index("ix_industrial_applications_application_code", table_name="industrial_applications")
+    op.drop_index(
+        "ix_industrial_applications_is_active", table_name="industrial_applications"
+    )
+    op.drop_index(
+        "ix_industrial_applications_scope", table_name="industrial_applications"
+    )
+    op.drop_index(
+        "ix_industrial_applications_organisation_id",
+        table_name="industrial_applications",
+    )
+    op.drop_index(
+        "ix_industrial_applications_application_code",
+        table_name="industrial_applications",
+    )
     op.drop_table("industrial_applications")

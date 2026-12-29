@@ -17,6 +17,7 @@ import type {
   JobCancelResponse,
   ExtractionVersionCompare,
   QualityFindingList,
+  IngestionDocumentUpdateInput,
 } from '@/types/ingestion';
 import { getApiError } from '@/utils/apiError';
 
@@ -152,6 +153,17 @@ export const ingestionService = {
     return url;
   },
 
+  async updateDocumentMetadata(
+    documentId: string,
+    payload: IngestionDocumentUpdateInput,
+  ): Promise<IngestionDocument> {
+    const response = await apiClient.patch<IngestionDocument>(
+      `${DOCUMENTS_PATH}/${documentId}`,
+      payload,
+    );
+    return response.data;
+  },
+
   async startExtraction(
     documentId: string,
     forceOcr: boolean = false
@@ -188,6 +200,28 @@ export const ingestionService = {
   async getProperties(documentId: string): Promise<ExtractedProperty[]> {
     const response = await apiClient.get<ExtractedProperty[]>(
       `${DOCUMENTS_PATH}/${documentId}/properties`
+    );
+    return response.data;
+  },
+
+  async verifyExtraction(
+    extractionResultId: string,
+    input: { decision_reason?: string | null; corrected_data?: Record<string, unknown> | null }
+  ): Promise<{ extraction_result_id: string; review_status: string; status: string; decision: string }> {
+    const response = await apiClient.post(
+      `/ml-intelligence/extraction-results/${extractionResultId}/review`,
+      { decision: 'approved', ...input }
+    );
+    return response.data;
+  },
+
+  async rejectExtraction(
+    extractionResultId: string,
+    input: { decision_reason?: string | null; corrected_data?: Record<string, unknown> | null }
+  ): Promise<{ extraction_result_id: string; review_status: string; status: string; decision: string }> {
+    const response = await apiClient.post(
+      `/ml-intelligence/extraction-results/${extractionResultId}/review`,
+      { decision: 'rejected', ...input }
     );
     return response.data;
   },

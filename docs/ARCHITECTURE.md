@@ -1,10 +1,12 @@
 # CIRCUIT Architecture
 
-**Status:** Batch 04 (v0.3.0)
-**Scope:** Industrial knowledge graph and circular resource relationship intelligence.
+**Status:** Batch 05 (v0.4.0)
+**Scope:** Industrial knowledge graph, circular resource relationship intelligence and
+explainable supply-demand matching.
 Batch 01 foundation (identity, organisation tenancy, audit foundations, health checks, API contracts
-and the React application shell) and Batch 03 (material ontology, scientific material profiles,
-material–application compatibility) are extended but not replaced. Batch 04 adds:
+and the React application shell) and Batch 04 (material ontology, scientific material profiles,
+material–application compatibility, knowledge graph) are extended but not replaced. Batch 05
+(Phase 4, explainable matching) adds:
 - Graph node registry and typed relationship model with evidence and provenance.
 - Facility and industrial process models with process versioning.
 - Industrial resource flow model (potential vs actual flows distinguished).
@@ -430,8 +432,6 @@ panel, and a mobile bottom-sheet + list fallback, following the botanical green/
 
 ## 9. Known architectural limitations
 
-- Single-tenant membership per user; multi-organisation access and invitations need a membership
-  model.
 - Synchronous service/database calls inside `def` endpoints rely on FastAPI's thread pool. This is
   appropriate for Batch 01; long-running scientific computations should become background jobs.
 - Access tokens cannot be revoked individually before expiry; short lifetimes and per-request
@@ -442,5 +442,86 @@ panel, and a mobile bottom-sheet + list fallback, following the botanical green/
 - Frontend bundle is a single chunk (~543 kB minified, ~167 kB gzip) with a Vite size advisory;
   route-level code splitting is a sensible later optimisation once placeholder pages gain weight.
 - Search, notifications and geospatial rendering are foundations/placeholders only.
+- Row-Level Security (RLS) is enabled as defence in depth on tenant-owned tables, using a
+  transaction-scoped `circuit.tenant_org_id` setting derived from the authenticated membership.
+  FORCE RLS is intentionally not applied yet; a separate non-owner runtime role is required before
+  FORCE RLS can be enabled safely.
 - Ingestion jobs run in-process (FastAPI background threads, replaceable worker interface); this is
   appropriate for the local prototype but not a distributed production worker.
+
+## 10. Phase 4 — Explainable supply-demand matching
+
+Batch 05 adds an end-to-end explainable matching engine (`backend/app/modules/matching/`):
+
+- **Module A — eligibility**: deterministic pre-scoring filters (verified organisations, listing
+  validity, concept/profile compatibility, facility verification, mandatory permits, quantity,
+  availability, identified application, geographic filter). Failures exclude candidates from
+  ranking; missing technical information yields review-required, never an automatic pass.
+- **Module B — suitability reuse**: `SuitabilityService.assess_for_match` reuses the existing
+  suitability engine (`_evaluate_requirement`, `_compute_overall`) on transient objects; nothing
+  is written to historical assessments. Adds standards/edition governance inspection and
+  mandatory-evidence accessibility checks.
+- **Module C — ranking**: eligible candidates only, with documented versioned weights
+  (`match_scoring_configs`, seeded `phase4.default.v1`), min-max normalisation and weight
+  renormalisation for unavailable components.
+- **Module D — delivered cost**: material + freight + handling + taxes − supplier contribution,
+  each component stored separately, estimated vs confirmed distinguished, no invented rates.
+- **Module E — explainable results**: snapshots, suitability summary, eligibility checks,
+  ranking components, positive/negative/missing reasons, cost breakdown, distance estimate,
+  evidence inspector, generated timestamp.
+- **Module F — history**: append-only runs/results; runs expire (TTL from scoring config) and are
+  invalidated with reasons; change detection via stored input fingerprints triggers
+  re-evaluation that creates linked runs (`supersedes_run_id`) and never overwrites.
+- **Module G — UI**: dashboard, recommended matches, run details, side-by-side comparison,
+  suitability panel, cost breakdown, evidence inspector, history; quote/save/dismiss/compare
+  actions wired to real backend endpoints.
+- **Module H — geospatial**: PostGIS straight-line distance (`ST_Distance`/`ST_DWithin`) on
+  generated geography columns, explicitly labelled as not a freight route; road distance and
+  travel time remain null unless real data exists; seller responses never expose buyer coordinates.
+
+API contracts live under `/api/v1/matches/*` (see `docs/API_CONTRACTS.md`); the full engine
+specification, acceptance criteria and determinism statement live in `docs/MATCHING_ENGINE.md`.
+
+## 11. Phase 8 — Policy Intelligence & Policy-Grounded AI (Milestone 8A delivered)
+
+Phase 8 adds an evidence-backed regulatory intelligence subsystem on the
+existing Batch 01–07 foundation, reusing ingestion, knowledge graph, assessment
+snapshots, audit, notification and worker infrastructure without duplicating
+any of them.
+
+**Scope (Milestone 8A — Regulatory Foundation):**
+- Regulatory source registry (`regulatory_authorities`, `regulatory_sources`,
+  `policy_documents`, `policy_document_versions`, `policy_amendments`,
+  `policy_ingestion_history`) — publication date tracked separately from
+  effective date; amendment/supersession recorded explicitly, never inferred
+  from chronology or title.
+- Policy document versioning and immutable version snapshots.
+- Integration with existing ingestion pipeline (validation, MIME/signature,
+  storage, sha256, duplicate detection, `IngestionOrchestrator`).
+- Candidate clause extraction with full source provenance
+  (`policy_clauses`, `policy_clause_versions`).
+- Human extraction review workspace (`policy_extractions`,
+  `extraction_reviews`): pending → completed → review_required / approved /
+  rejected / superseded / withdrawn. AI-extracted clauses are candidates only;
+  only an approved extraction becomes a verified clause.
+- Organisation-scoped RLS; review/publish gated to ADMIN/ANALYST; all changes
+  audited.
+
+**Endpoints:** `/api/v1/policy/*` (authorities, sources, documents, clauses,
+extractions). Frontend: `frontend/src/features/policy/` with a "Policy
+Intelligence" navigation section and routes under `/policy/*`.
+
+**Guiding principles (Phase 8):**
+- Verified regulatory knowledge base is authoritative; LLM/OCR/classifier
+  output is never authoritative.
+- Deterministic, versioned rules make final applicability/compliance decisions
+  (deferred to 8B); AI only suggests, extracts, classifies, retrieves,
+  explains.
+- Newly ingested regulatory information enters a review workflow; unverified
+  extraction never silently becomes an active obligation.
+- Historical assessments are never rewritten; immutable snapshots.
+- Tenant isolation and authorisation enforced; no cross-org exposure.
+
+Full specification: `docs/POLICY_INTELLIGENCE_ARCHITECTURE.md`,
+`docs/POLICY_DATA_MODEL.md` (to be created in 8B),
+`docs/POLICY_INTELLIGENCE_8A_END_OF_MILESTONE_REPORT.md`.

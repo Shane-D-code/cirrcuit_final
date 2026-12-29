@@ -1,7 +1,8 @@
 # CIRCUIT Database Schema
 
 **Database:** PostgreSQL 18 with PostGIS 3.7
-**Migration head:** `0008_batch04_knowledge_graph` (`backend/alembic/versions/0008_batch04_knowledge_graph.py`)
+**Migration head:** `0025_policy_clauses_review`
+(`backend/alembic/versions/0025_policy_clauses_review.py`)
 **Driver:** Psycopg 3 via SQLAlchemy 2 (`postgresql+psycopg://`)
 
 Batch 01 creates identity, tenancy, refresh-token and audit tables only. Batch 02 added ingestion
@@ -563,7 +564,6 @@ SessionLocal = sessionmaker(bind=engine, class_=Session, autoflush=False, expire
 
 These are not present yet and should be added by their respective batches:
 
-- `facilities` with PostGIS location, organisation FK and audit columns.
 - `industrial_resources` with material category, quantity, availability window, facility FK,
   provenance and status.
 - `source_documents` / `evidence_references` with object-storage URIs, checksums, page/section
@@ -572,7 +572,272 @@ These are not present yet and should be added by their respective batches:
   version.
 - Compatibility assessments (ECHO-Match), treatment pathways (PATHFINDER), optimisation runs
   (SYNERGY-OPT), simulation scenarios and material passports.
-- Membership/invitation tables if multi-organisation access is introduced.
 
 All future tenant data must continue the UUID, UTC timestamp, `organisation_id`, FK, audit and
 migration conventions above.
+
+## 10. Phase 2: Organisation Governance Schema
+
+Batch 04 introduced the following governance tables (migration `0014_phase2_governance`):
+
+### `organisation_memberships`
+
+Links a user to an organisation with a status and role. Supports multi-organisation access.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK |
+| `user_id` | UUID | no | — | FK → users.id (CASCADE) |
+| `organisation_id` | UUID | no | — | FK → organisations.id (RESTRICT) |
+| `status` | membership_status | no | 'PENDING' | PENDING / ACTIVE / SUSPENDED / REVOKED / EXPIRED |
+| `role` | String(32) | no | 'VIEWER' | Membership role within the organisation |
+| `invited_by_user_id` | UUID | yes | — | FK → users.id (SET NULL) |
+| `invited_at` | TIMESTAMPTZ | yes | — | |
+| `accepted_at` | TIMESTAMPTZ | yes | — | |
+| `expires_at` | TIMESTAMPTZ | yes | — | Invitation/membership expiry |
+| `created_at`, `updated_at` | TIMESTAMPTZ | no | `now()` | |
+
+Unique constraint on (user_id, organisation_id). Indexes on user_id, (organisation_id, status),
+(user_id, status).
+
+### `organisation_invitations`
+
+Time-bound invitations for users to join an organisation.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK |
+| `organisation_id` | UUID | no | — | FK → organisations.id (CASCADE) |
+| `email` | String(320) | no | — | Invitee email |
+| `role` | String(32) | no | 'VIEWER' | Proposed membership role |
+| `invited_by_user_id` | UUID | no | — | FK → users.id (SET NULL) |
+| `token` | String(255) | no | — | Unique unguessable token (hashed at rest) |
+| `expires_at` | TIMESTAMPTZ | no | — | Invitation expiry |
+| `accepted_at` | TIMESTAMPTZ | yes | — | |
+| `accepted_by_user_id` | UUID | yes | — | FK → users.id (SET NULL) |
+| `created_at`, `updated_at` | TIMESTAMPTZ | no | `now()` | |
+
+Check constraint: `expires_at > created_at`.
+
+### `evidence_access_grants`
+
+Time-bound, revocable grants of access to specific documents for defined parties.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK |
+| `document_id` | UUID | no | — | FK → industrial_documents.id (CASCADE) |
+| `grantee_organisation_id` | UUID | no | — | FK → organisations.id (CASCADE) |
+| `grantee_user_id` | UUID | yes | — | FK → users.id (SET NULL) |
+| `transaction_id` | UUID | yes | — | Optional transaction scope |
+| `granted_by_user_id` | UUID | no | — | FK → users.id (SET NULL) |
+| `expires_at` | TIMESTAMPTZ | no | — | Grant expiry |
+| `revoked_at` | TIMESTAMPTZ | yes | — | Revocation timestamp |
+| `created_at`, `updated_at` | TIMESTAMPTZ | no | `now()` | |
+
+Check constraint: `expires_at > created_at`.
+
+### `permits`
+
+Regulatory permits held by an organisation for a facility.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK |
+| `facility_id` | UUID | no | — | FK → facilities.id (CASCADE) |
+| `organisation_id` | UUID | no | — | FK → organisations.id (CASCADE) |
+| `permit_type` | permit_type | no | — | Permit type enum |
+| `permit_reference` | String(255) | no | — | Permit reference number |
+| `issuing_authority` | String(255) | no | — | Issuing authority |
+| `issue_date` | Date | no | — | Issue date |
+| `expiry_date` | Date | no | — | Expiry date |
+| `supporting_document_id` | UUID | yes | — | FK → industrial_documents.id (SET NULL) |
+| `review_status` | permit_review_status | no | 'PENDING' | PENDING / UNDER_REVIEW / APPROVED / REJECTED / EXPIRED |
+| `requirement_metadata` | JSONB | yes | — | Configurable requirements by material/activity/regulation |
+| `created_at`, `updated_at` | TIMESTAMPTZ | no | `now()` | |
+
+Check constraint: `expiry_date > issue_date`.
+
+### Extended `organisations`
+
+Added columns: `business_types` (text array), `legal_name`, `registration_number`,
+`organisation_type`, `registered_address`, `contact_email`, `contact_phone`,
+`verification_status` (DRAFT/SUBMITTED/UNDER_REVIEW/VERIFIED/REJECTED/SUSPENDED, default DRAFT),
+`verification_documents` (JSONB), `submitted_by_user_id`, `reviewer_user_id`, `reviewed_at`,
+`rejection_reason`, `verification_history` (JSONB).
+
+### Native enums added
+
+- `membership_status`: PENDING, ACTIVE, SUSPENDED, REVOKED, EXPIRED
+- `permit_type`: WASTE_CARRIER, WASTE_BROKER, ENVIRONMENTAL_PERMIT, DISCHARGE_CONSENT,
+  AIR_QUALITY_PERMIT, HAZARDOUS_MATERIALS, TRANSPORT_LICENCE, PLANNING_PERMISSION, OTHER
+- `permit_review_status`: PENDING, UNDER_REVIEW, APPROVED, REJECTED, EXPIRED
+
+### Row-Level Security (RLS)
+
+RLS is enabled on all tenant-owned tables (organisations, users, organisation_memberships,
+organisation_invitations, evidence_access_grants, permits, facilities, industrial_documents,
+ingestion_jobs, document_processing_events, audit_events). Tenant context is derived from the
+authenticated membership via the `circuit.tenant_org_id` setting, set transaction-scoped on each
+authenticated request. FORCE RLS is intentionally not applied yet pending a separate non-owner
+runtime role.
+
+### Phase 4: Explainable matching schema (migration 0016_explainable_matching, additive)
+
+New tables, all tenant-scoped by `organisation_id` with RLS policies and GiST indexes where
+relevant:
+
+#### `delivery_locations`
+
+Buyer delivery locations used for distance queries and geographic filtering.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK |
+| `organisation_id` | UUID | no | — | FK → organisations.id (CASCADE); RLS |
+| `name` | String(255) | no | — | |
+| `address` | String(2000) | yes | — | |
+| `city`, `state`, `country` | String(100) | yes | — | |
+| `latitude`, `longitude` | Double precision | yes | — | Must be provided together |
+| `location_geography` | geography(Point,4326) | yes | generated | Generated from lat/lon; GiST index |
+| `is_active` | Boolean | no | true | |
+| `created_at`, `updated_at` | TIMESTAMPTZ | no | `now()` | |
+
+#### `match_scoring_configs`
+
+Versioned, immutable commercial scoring configurations. New versions are inserted; the active
+version is flipped by deactivating the previous one (historical runs keep their version reference).
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK |
+| `config_version` | String(64) | no | unique | e.g. `phase4.default.v1` |
+| `description` | Text | no | — | Documented weight assumptions |
+| `weights` | JSONB | no | — | Exactly the 7 documented keys; non-negative, sum 1.0 |
+| `assumptions` | JSONB | no | — | Documented, e.g. `timing_ideal_lead_days`, `run_ttl_hours` |
+| `is_active` | Boolean | no | false | |
+| `created_by_user_id` | UUID | yes | — | FK → users.id (SET NULL) |
+| `created_at`, `updated_at` | TIMESTAMPTZ | no | `now()` | |
+
+Seeded baseline `phase4.default.v1`: evidence 0.20, quality 0.20, cost 0.20, distance 0.15,
+quantity 0.10, timing 0.10, delivery_constraints 0.05; assumptions `timing_ideal_lead_days: 30`,
+`run_ttl_hours: 24`.
+
+#### `match_cost_assumption_profile`
+
+Organisation-owned delivered-cost assumptions (no rates invented by the engine).
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK |
+| `organisation_id` | UUID | no | — | FK → organisations.id (CASCADE); RLS |
+| `name` | String(255) | no | — | |
+| `currency` | String(3) | no | — | ISO 4217 |
+| `freight_rate_per_tonne_km` | Numeric(20,4) | no | — | |
+| `handling_cost_per_tonne` | Numeric(20,2) | no | — | |
+| `tax_rate_percent` | Numeric(6,2) | no | — | 0–100 |
+| `supplier_contribution_per_tonne` | Numeric(20,2) | no | — | |
+| `notes` | Text | yes | — | |
+| `is_active` | Boolean | no | true | |
+| `created_by_user_id` | UUID | yes | — | |
+| `created_at`, `updated_at` | TIMESTAMPTZ | no | `now()` | |
+
+#### `match_runs`
+
+Append-only match run record.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | UUID | no | `gen_random_uuid()` | PK |
+| `organisation_id` | UUID | no | — | RLS |
+| `requested_by_user_id` | UUID | yes | — | |
+| `demand_listing_id` / `supply_listing_id` | UUID | yes | — | FK → listings; own-side required by perspective |
+| `perspective` | String | no | — | BUYER / SELLER |
+| `match_version` | String | no | — | `4.0.0` |
+| `scoring_config_id` / `scoring_config_version` | — | no | — | Version used; never mutated after run |
+| `status` | String | no | — | COMPLETED / EXPIRED / INVALIDATED |
+| `trigger` | String | no | — | MANUAL / REEVALUATION |
+| `supersedes_run_id` | UUID | yes | — | FK → match_runs.id (SET NULL) |
+| `candidates_evaluated`, `eligible_count`, `ineligible_count`, `review_required_count` | Integer | no | 0 | |
+| `input_fingerprint`, `assessment_fingerprint` | Text | — | — | Change-detection inputs |
+| `cost_assumptions`, `filters` | JSONB | yes | — | Normalised assumptions / query filters |
+| `expires_at` | TIMESTAMPTZ | yes | — | `now() + run_ttl_hours` |
+| `invalidated_at`, `invalidated_reason` | TIMESTAMPTZ / Text | yes | — | Set on invalidation only |
+| `created_at`, `updated_at` | TIMESTAMPTZ | no | `now()` | |
+
+#### `match_results`
+
+One immutable explainable result per (run, supply, demand) candidate.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | UUID | no | PK |
+| `match_run_id` | UUID | no | FK → match_runs.id (RESTRICT) |
+| `organisation_id` | UUID | no | RLS |
+| `supply_listing_id`, `demand_listing_id` | UUID | no | FK → listings |
+| `material_profile_id`, `material_concept_id` | UUID | no | Snapshots |
+| `suitability_assessment_id` | UUID | yes | FK → material_application_suitability.id (SET NULL); never mutated |
+| `assessment_version` | Text | no | Engine fingerprint of the assessment used |
+| `assessed_at` | TIMESTAMPTZ | yes | |
+| `eligibility_status` | String | no | ELIGIBLE / INELIGIBLE / REVIEW_REQUIRED |
+| `rank` | Integer | yes | NULL unless eligible |
+| `ranking_score` | Numeric | yes | 0–100, null unless eligible |
+| `ranking_components` | JSONB | yes | Normalised components, weights, weights points |
+| `positive_reasons`, `negative_reasons`, `missing_information` | JSONB | no | Tagged with visibility (BOTH / BUYER_ONLY) |
+| `eligibility_checks` | JSONB | no | Module A checks with pass/fail/reason |
+| `suitability_summary` | JSONB | no | Module B provenance snapshot |
+| `delivered_cost` | JSONB | yes | Module D components, statuses, formula |
+| `distance_estimate` | JSONB | yes | Module H straight-line estimate, labelled |
+| `evidence_inspector` | JSONB | no | Per-entry access status |
+| `material_profile_snapshot`, `supply_listing_snapshot`, `demand_listing_snapshot` | JSONB | no | Visibility-redacted listing snapshots |
+| `source_fingerprint` | Text | no | Change-detection input |
+| `created_at` | TIMESTAMPTZ | no | `generated_at` |
+| `invalidated_at`, `invalidation_reason` | TIMESTAMPTZ / Text | yes | Set on invalidation only |
+
+#### `match_decisions`
+
+Append-only decisions on results (save / dismiss / request quote).
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | UUID | no | PK |
+| `organisation_id` | UUID | no | RLS |
+| `match_result_id` | UUID | no | FK → match_results.id (RESTRICT) |
+| `actor_user_id` | UUID | yes | — |
+| `decision` | String | no | SAVED / DISMISSED / QUOTE_REQUESTED |
+| `notes` | Text | yes | — |
+| `quote_reference` | String(128) | yes | Server-generated `Q-…` when missing |
+| `created_at` | TIMESTAMPTZ | no | `now()` |
+
+#### Extended tables
+
+- `supply_listings.price_basis` (String(16), default `PER_TONNE`, check `PER_TONNE`/`TOTAL`)
+- `demand_listings.delivery_location_id` (UUID, FK → delivery_locations.id SET NULL)
+- `facilities.location_geography` — generated `geography(Point,4326)` from lat/lon, GiST index;
+  compared with `GEOGRAPHY_EXPRESSION` in `alembic/env.py` to avoid drift false positives.
+
+No existing tables or columns were modified beyond these additive columns.
+
+## 8. Phase 8 — Policy Intelligence (Milestone 8A)
+
+New tables under `backend/app/modules/policy/models/`. All tenant-owned tables
+carry `organisation_id`; global reference records (`organisation_id IS NULL`)
+are visible to every organisation. Row-Level Security enabled as defence in
+depth (`circuit.tenant_org_id`).
+
+| Table | Purpose |
+|---|---|
+| `regulatory_authorities` | Issuing authorities (MoEFCC, CPCB, SPCB, e-Gazette, BIS, …). |
+| `regulatory_sources` | Official source websites / repositories per authority. |
+| `policy_documents` | Registered regulatory documents (Acts, Rules, Gazette notifications, …). Publication date and effective date tracked separately. |
+| `policy_document_versions` | Immutable version snapshots per policy document. |
+| `policy_amendments` | Explicit amendment / supersession relationships (never inferred from chronology). |
+| `policy_ingestion_history` | Retrieval attempts, timestamps, hashes, outcomes. |
+| `material_categories`, `industrial_activities`, `regulatory_entity_types`, `jurisdictions`, `required_evidence_types` | Reference tables (fly ash first; extensible). |
+| `policy_clauses`, `policy_clause_versions` | Extracted clause candidates with page anchors, clause type, provenance. |
+| `policy_extractions`, `extraction_reviews` | Candidate extractions with confidence/provenance; audited reviewer decisions (approve / reject / review_required). |
+
+AI-extracted clauses are candidates only (`review_status = pending`); only an
+approved extraction becomes a verified clause. Original extraction output and
+reviewer corrections are both preserved. Historical records are never
+overwritten — new versions create new rows.

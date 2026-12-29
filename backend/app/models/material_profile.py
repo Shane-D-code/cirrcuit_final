@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     CheckConstraint,
+    DateTime,
     ForeignKey,
     String,
     Text,
@@ -13,9 +14,13 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import DateTime
 
 from app.db.base import Base, UUIDPrimaryKeyMixin
+
+if TYPE_CHECKING:
+    from app.models.material_concept import MaterialConcept
+    from app.models.material_property_observation import MaterialPropertyObservation
+    from app.models.organisation import Organisation
 
 
 class MaterialProfile(Base, UUIDPrimaryKeyMixin):
@@ -65,28 +70,36 @@ class MaterialProfile(Base, UUIDPrimaryKeyMixin):
         index=True,
     )
     profile_type: Mapped[str] = mapped_column(
-        String(64), nullable=False,
+        String(64),
+        nullable=False,
     )
     profile_name: Mapped[str] = mapped_column(
-        String(255), nullable=False,
+        String(255),
+        nullable=False,
     )
     description: Mapped[str | None] = mapped_column(
-        Text, nullable=True,
+        Text,
+        nullable=True,
     )
     geographic_scope: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     industrial_sector: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     facility_reference: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     source_classification: Mapped[str | None] = mapped_column(
-        String(100), nullable=True,
+        String(100),
+        nullable=True,
     )
     profile_status: Mapped[str] = mapped_column(
-        String(64), nullable=False,
+        String(64),
+        nullable=False,
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -100,12 +113,12 @@ class MaterialProfile(Base, UUIDPrimaryKeyMixin):
     )
 
     # Relationships
-    material_concept: Mapped["MaterialConcept"] = relationship(
+    material_concept: Mapped[MaterialConcept] = relationship(
         back_populates="profiles",
         foreign_keys=[material_concept_id],
     )
-    organisation: Mapped["Organisation | None"] = relationship()
-    observations: Mapped[list["MaterialPropertyObservation"]] = relationship(
+    organisation: Mapped[Organisation | None] = relationship()
+    observations: Mapped[list[MaterialPropertyObservation]] = relationship(
         back_populates="material_profile",
         cascade="all, delete-orphan",
     )

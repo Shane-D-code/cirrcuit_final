@@ -1,167 +1,145 @@
-import { Bell, ChevronDown, LogOut, Menu, Search, Settings } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { getNavItem } from '@/app/navigation';
-import { useLogout } from '@/hooks/useLogout';
+import { Bell, Menu, Search, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LEGACY_ROUTE_REDIRECTS } from '@/app/navigation';
 import { useAuthStore } from '@/stores/authStore';
-import { useUiStore } from '@/stores/uiStore';
-import { formatRole, getInitials } from '@/utils/format';
+import { CircuitLogo } from '@/components/layout/AppShell';
+import { TopNavigation, UserControls } from '@/components/layout/TopNavigation';
 
 export function Header() {
   const location = useLocation();
+  const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
-  const toggleSidebar = useUiStore((state) => state.toggleSidebar);
-  const logout = useLogout();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [query, setQuery] = useState('');
 
-  const navItem = getNavItem(location.pathname);
-  const title = navItem?.label ?? 'Page not found';
+  const legacyTarget = LEGACY_ROUTE_REDIRECTS[location.pathname];
+  useEffect(() => {
+    if (legacyTarget) {
+      navigate(legacyTarget, { replace: true });
+    }
+  }, [legacyTarget, navigate, location.pathname]);
 
   useEffect(() => {
-    setMenuOpen(false);
+    setMobileMenuOpen(false);
   }, [location.pathname]);
 
-  useEffect(() => {
-    if (!menuOpen) {
-      return;
-    }
-    const handlePointerDown = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [menuOpen]);
+  if (!user) return null;
 
-  if (!user) {
-    return null;
-  }
+  const handleSearch = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!query.trim()) return;
+    navigate(`/materials/explorer?search=${encodeURIComponent(query.trim())}`);
+  };
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b border-circuit-border/80 bg-circuit-bg/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
-      <div className="flex min-w-0 items-center gap-3">
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-circuit-border bg-circuit-surface text-circuit-muted transition-colors hover:text-circuit-text lg:hidden"
-          aria-label="Open navigation"
-          aria-controls="app-sidebar"
-        >
-          <Menu className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <div className="min-w-0">
-          <p className="hidden font-mono text-[10px] uppercase tracking-[0.16em] text-circuit-faint sm:block">
-            CIRCUIT / <span className="text-circuit-muted">{title}</span>
-          </p>
-          <h1 className="truncate text-base font-semibold tracking-tight text-circuit-text sm:text-lg">
-            {title}
-          </h1>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2 sm:gap-3">
-        <div
-          role="search"
-          aria-label="Global search placeholder"
-          className="hidden items-center gap-2 rounded-lg border border-circuit-border bg-circuit-void/40 px-3 py-2 xl:flex"
-          title="Global search is planned for a future batch"
-        >
-          <Search className="h-4 w-4 text-circuit-faint" aria-hidden="true" />
-          <input
-            type="search"
-            disabled
-            aria-label="Global search — coming soon"
-            placeholder="Search resources, facilities…"
-            className="w-52 cursor-not-allowed bg-transparent text-xs text-circuit-muted placeholder:text-circuit-faint focus:outline-none"
-          />
-          <span className="rounded border border-circuit-border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-circuit-faint">
-            Soon
-          </span>
-        </div>
-
-        <button
-          type="button"
-          disabled
-          aria-label="Notifications — coming soon"
-          title="Notifications are planned for a future batch"
-          className="flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-lg border border-circuit-border bg-circuit-surface text-circuit-faint opacity-70"
-        >
-          <Bell className="h-4 w-4" aria-hidden="true" />
-        </button>
-
-        <div className="relative" ref={menuRef}>
+    <>
+      {/* Mobile menu overlay */}
+      {mobileMenuOpen && (
+        <>
           <button
             type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-label={`Open account menu for ${user.full_name}`}
-            className="flex items-center gap-2 rounded-lg border border-circuit-border bg-circuit-surface px-2 py-1.5 text-left transition-colors hover:border-circuit-border-strong hover:bg-circuit-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/40"
-          >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gradient-to-br from-circuit-emerald/25 to-circuit-cyan/15 font-mono text-[11px] font-semibold text-circuit-lime">
-              {getInitials(user.full_name)}
-            </span>
-            <span className="hidden leading-tight md:block">
-              <span className="block max-w-[140px] truncate text-xs font-medium text-circuit-text">
-                {user.full_name}
-              </span>
-              <span className="block font-mono text-[9px] uppercase tracking-[0.12em] text-circuit-faint">
-                {formatRole(user.role)}
-              </span>
-            </span>
-            <ChevronDown
-              className={`h-3.5 w-3.5 text-circuit-faint transition-transform ${menuOpen ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {menuOpen ? (
-            <div
-              role="menu"
-              aria-label="Account menu"
-              className="absolute right-0 mt-2 w-64 animate-fade-in rounded-xl border border-circuit-border-strong bg-circuit-surface p-1.5 shadow-2xl"
-            >
-              <div className="border-b border-circuit-border px-3 py-2.5">
-                <p className="truncate text-sm font-medium text-circuit-text">{user.full_name}</p>
-                <p className="mt-0.5 truncate text-xs text-circuit-muted">{user.email}</p>
-                <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-circuit-faint">
-                  {formatRole(user.role)}
-                </p>
+            aria-label="Close navigation overlay"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-40 cursor-default bg-black/20 lg:hidden"
+          />
+          <div className="fixed inset-x-0 top-0 z-50 mx-auto max-w-md p-4 lg:hidden">
+            <div className="rounded-xl border border-circuit-border bg-circuit-surface p-4 shadow-lg animate-fade-in">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2.5">
+                  <CircuitLogo className="h-5 w-5 text-circuit-accent" />
+                  <span className="font-heading text-lg font-bold uppercase tracking-wider text-circuit-text leading-none">
+                    CIRCUIT
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-circuit-secondary hover:bg-circuit-bg hover:text-circuit-primary transition-colors"
+                  aria-label="Close menu"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
               </div>
+              <nav className="space-y-1">
+                <TopNavigation mobile />
+              </nav>
+            </div>
+          </div>
+        </>
+      )}
+
+      <header
+        className="sticky top-0 z-30 shrink-0 border-b border-circuit-border bg-circuit-bg/95 backdrop-blur-sm"
+        aria-label="Global header"
+      >
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+          <div className="flex h-16 items-center justify-between gap-6">
+            {/* Left: Logo + Primary Navigation */}
+            <div className="flex items-center gap-8">
               <Link
-                to="/settings"
-                role="menuitem"
-                onClick={() => setMenuOpen(false)}
-                className="mt-1 flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-circuit-muted transition-colors hover:bg-white/[0.04] hover:text-circuit-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/40"
+                to="/overview"
+                className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-accent focus-visible:ring-offset-2 rounded-md"
+                aria-label="CIRCUIT home"
               >
-                <Settings className="h-4 w-4" aria-hidden="true" />
-                Settings
+                <CircuitLogo className="h-6 w-6 text-circuit-accent" />
+                <span className="hidden sm:inline font-heading text-lg font-bold uppercase tracking-wider text-circuit-text leading-none">
+                  CIRCUIT
+                </span>
               </Link>
+
+              {/* Desktop Navigation */}
+              <div className="hidden lg:block">
+                <TopNavigation />
+              </div>
+            </div>
+
+            {/* Right: Search + Notifications + User */}
+            <div className="flex items-center gap-3">
+              {/* Search (Desktop only) */}
+              <form
+                onSubmit={handleSearch}
+                className="hidden lg:flex w-full max-w-xs items-center gap-2 rounded-lg border border-circuit-border bg-circuit-surface px-3 py-2 transition-colors focus-within:border-circuit-primary"
+              >
+                <Search className="h-4 w-4 text-circuit-muted shrink-0" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.currentTarget.value)}
+                  placeholder="Search materials..."
+                  aria-label="Search materials"
+                  className="flex-1 bg-transparent font-body text-sm text-circuit-text placeholder:text-circuit-muted focus:outline-none"
+                />
+              </form>
+
+              {/* Notifications */}
+              <Link
+                to="/transactions/notifications"
+                className="hidden sm:flex h-10 w-10 items-center justify-center rounded-lg border border-circuit-border bg-circuit-surface text-circuit-secondary transition-all hover:border-circuit-primary hover:text-circuit-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-accent focus-visible:ring-offset-2"
+                aria-label="Notifications"
+              >
+                <Bell className="h-4 w-4" aria-hidden="true" />
+              </Link>
+
+              {/* User Menu (Desktop) */}
+              <div className="hidden lg:block">
+                <UserControls />
+              </div>
+
+              {/* Mobile Menu Button */}
               <button
                 type="button"
-                role="menuitem"
-                onClick={() => logout.mutate()}
-                disabled={logout.isPending}
-                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-circuit-muted transition-colors hover:bg-circuit-danger/10 hover:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-danger/30 disabled:cursor-wait disabled:opacity-60"
+                onClick={() => setMobileMenuOpen(true)}
+                className="flex h-10 w-10 items-center justify-center rounded-lg border border-circuit-border bg-circuit-surface text-circuit-text transition-all hover:border-circuit-primary hover:text-circuit-primary lg:hidden"
+                aria-label="Open navigation menu"
+                aria-expanded={mobileMenuOpen}
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
-                {logout.isPending ? 'Signing out…' : 'Sign out'}
+                <Menu className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-          ) : null}
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }

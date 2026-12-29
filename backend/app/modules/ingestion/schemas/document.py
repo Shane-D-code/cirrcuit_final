@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.ingestion.models.document import (
     DocumentFormat,
@@ -90,3 +90,18 @@ class DocumentUploadResponse(BaseModel):
     upload_status: str
     processing_job_id: UUID
     processing_status: ProcessingStatus
+
+
+class IngestionDocumentUpdate(BaseModel):
+    """Schema for updating mutable document metadata.
+
+    Only ``document_category``, ``description`` and ``source_reference``
+    are editable; identity fields (filename, checksum, format, size) are
+    immutable once registered.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_category: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=2000)
+    source_reference: str | None = Field(default=None, max_length=255)

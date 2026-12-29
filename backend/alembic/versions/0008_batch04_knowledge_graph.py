@@ -37,7 +37,9 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.Column("entity_type", sa.String(length=64), nullable=False, index=True),
-        sa.Column("entity_id", postgresql.UUID(as_uuid=True), nullable=False, index=True),
+        sa.Column(
+            "entity_id", postgresql.UUID(as_uuid=True), nullable=False, index=True
+        ),
         sa.Column(
             "organisation_id",
             postgresql.UUID(as_uuid=True),
@@ -106,10 +108,30 @@ def upgrade() -> None:
             "entity_type", "entity_id", name="uq_graph_nodes_entity_type_entity_id"
         ),
     )
-    op.create_index("ix_graph_nodes_entity", "graph_nodes", ["entity_type", "entity_id"], unique=True)
-    op.create_index("ix_graph_nodes_org_status", "graph_nodes", ["organisation_id", "node_status"], unique=False)
-    op.create_index("ix_graph_nodes_type_status", "graph_nodes", ["entity_type", "node_status"], unique=False)
-    op.create_index("ix_graph_nodes_canonical_id", "graph_nodes", ["canonical_identifier"], unique=False)
+    op.create_index(
+        "ix_graph_nodes_entity",
+        "graph_nodes",
+        ["entity_type", "entity_id"],
+        unique=True,
+    )
+    op.create_index(
+        "ix_graph_nodes_org_status",
+        "graph_nodes",
+        ["organisation_id", "node_status"],
+        unique=False,
+    )
+    op.create_index(
+        "ix_graph_nodes_type_status",
+        "graph_nodes",
+        ["entity_type", "node_status"],
+        unique=False,
+    )
+    op.create_index(
+        "ix_graph_nodes_canonical_id",
+        "graph_nodes",
+        ["canonical_identifier"],
+        unique=False,
+    )
 
     # ── graph_relationships ──
     op.create_table(
@@ -132,7 +154,9 @@ def upgrade() -> None:
             nullable=False,
             index=True,
         ),
-        sa.Column("relationship_type", sa.String(length=64), nullable=False, index=True),
+        sa.Column(
+            "relationship_type", sa.String(length=64), nullable=False, index=True
+        ),
         sa.Column("relationship_description", sa.Text(), nullable=True),
         sa.Column(
             "relationship_status",
@@ -147,7 +171,12 @@ def upgrade() -> None:
             index=True,
         ),
         sa.Column("source_reference", sa.String(length=255), nullable=True),
-        sa.Column("evidence_reference", postgresql.UUID(as_uuid=True), nullable=True, index=True),
+        sa.Column(
+            "evidence_reference",
+            postgresql.UUID(as_uuid=True),
+            nullable=True,
+            index=True,
+        ),
         sa.Column(
             "verification_status",
             sa.String(length=32),
@@ -212,8 +241,18 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_graph_relationships"),
     )
-    op.create_index("ix_graph_relationships_source_type", "graph_relationships", ["source_node_id", "relationship_type"], unique=False)
-    op.create_index("ix_graph_relationships_org_status", "graph_relationships", ["organisation_id", "relationship_status"], unique=False)
+    op.create_index(
+        "ix_graph_relationships_source_type",
+        "graph_relationships",
+        ["source_node_id", "relationship_type"],
+        unique=False,
+    )
+    op.create_index(
+        "ix_graph_relationships_org_status",
+        "graph_relationships",
+        ["organisation_id", "relationship_status"],
+        unique=False,
+    )
 
     # ── graph_relationship_evidence ──
     op.create_table(
@@ -305,8 +344,18 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_graph_relationship_evidence"),
     )
-    op.create_index("ix_gr_evidence_evidence_record", "graph_relationship_evidence", ["evidence_record_id"], unique=False)
-    op.create_index("ix_gr_evidence_org", "graph_relationship_evidence", ["organisation_id"], unique=False)
+    op.create_index(
+        "ix_gr_evidence_evidence_record",
+        "graph_relationship_evidence",
+        ["evidence_record_id"],
+        unique=False,
+    )
+    op.create_index(
+        "ix_gr_evidence_org",
+        "graph_relationship_evidence",
+        ["organisation_id"],
+        unique=False,
+    )
 
     # ── facilities ──
     op.create_table(
@@ -325,7 +374,9 @@ def upgrade() -> None:
         ),
         sa.Column("name", sa.String(length=255), nullable=False),
         sa.Column("facility_type", sa.String(length=64), nullable=True, index=True),
-        sa.Column("industrial_sector", sa.String(length=100), nullable=True, index=True),
+        sa.Column(
+            "industrial_sector", sa.String(length=100), nullable=True, index=True
+        ),
         sa.Column("address", sa.Text(), nullable=True),
         sa.Column("country", sa.String(length=100), nullable=True),
         sa.Column("state", sa.String(length=100), nullable=True),
@@ -389,7 +440,9 @@ def upgrade() -> None:
     )
     op.create_index("ix_facilities_status", "facilities", ["status"], unique=False)
     op.create_index("ix_facilities_type", "facilities", ["facility_type"], unique=False)
-    op.create_index("ix_facilities_sector", "facilities", ["industrial_sector"], unique=False)
+    op.create_index(
+        "ix_facilities_sector", "facilities", ["industrial_sector"], unique=False
+    )
 
     # ── industrial_processes ──
     op.create_table(
@@ -404,7 +457,9 @@ def upgrade() -> None:
         sa.Column("process_name", sa.String(length=255), nullable=False),
         sa.Column("process_category", sa.String(length=64), nullable=True, index=True),
         sa.Column("description", sa.Text(), nullable=True),
-        sa.Column("industrial_sector", sa.String(length=100), nullable=True, index=True),
+        sa.Column(
+            "industrial_sector", sa.String(length=100), nullable=True, index=True
+        ),
         sa.Column(
             "facility_id",
             postgresql.UUID(as_uuid=True),
@@ -468,7 +523,9 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_industrial_processes"),
     )
-    op.create_index("ix_processes_status", "industrial_processes", ["status"], unique=False)
+    op.create_index(
+        "ix_processes_status", "industrial_processes", ["status"], unique=False
+    )
 
     # ── industrial_process_versions ──
     op.create_table(
@@ -495,7 +552,9 @@ def upgrade() -> None:
         sa.Column("process_version", sa.String(length=64), nullable=False),
         sa.Column("evidence_reference", sa.String(length=255), nullable=True),
         sa.Column("superseded_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("superseded_by_user_id", postgresql.UUID(as_uuid=True), nullable=True),
+        sa.Column(
+            "superseded_by_user_id", postgresql.UUID(as_uuid=True), nullable=True
+        ),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -544,7 +603,12 @@ def upgrade() -> None:
             nullable=True,
             index=True,
         ),
-        sa.Column("source_material_id", postgresql.UUID(as_uuid=True), nullable=True, index=True),
+        sa.Column(
+            "source_material_id",
+            postgresql.UUID(as_uuid=True),
+            nullable=True,
+            index=True,
+        ),
         sa.Column(
             "destination_facility_id",
             postgresql.UUID(as_uuid=True),
@@ -664,9 +728,21 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_resource_flows"),
     )
-    op.create_index("ix_resource_flows_flow_status", "resource_flows", ["flow_status"], unique=False)
-    op.create_index("ix_resource_flows_reporting_period", "resource_flows", ["reporting_period"], unique=False)
-    op.create_index("ix_resource_flows_organisation", "resource_flows", ["organisation_id"], unique=False)
+    op.create_index(
+        "ix_resource_flows_flow_status", "resource_flows", ["flow_status"], unique=False
+    )
+    op.create_index(
+        "ix_resource_flows_reporting_period",
+        "resource_flows",
+        ["reporting_period"],
+        unique=False,
+    )
+    op.create_index(
+        "ix_resource_flows_organisation",
+        "resource_flows",
+        ["organisation_id"],
+        unique=False,
+    )
 
     # ── industrial_symbiosis_pathways ──
     op.create_table(
@@ -679,8 +755,15 @@ def upgrade() -> None:
         ),
         sa.Column("pathway_name", sa.String(length=255), nullable=False),
         sa.Column("description", sa.Text(), nullable=True),
-        sa.Column("starting_node_id", postgresql.UUID(as_uuid=True), nullable=False, index=True),
-        sa.Column("ending_node_id", postgresql.UUID(as_uuid=True), nullable=False, index=True),
+        sa.Column(
+            "starting_node_id",
+            postgresql.UUID(as_uuid=True),
+            nullable=False,
+            index=True,
+        ),
+        sa.Column(
+            "ending_node_id", postgresql.UUID(as_uuid=True), nullable=False, index=True
+        ),
         sa.Column(
             "pathway_status",
             sa.String(length=32),
@@ -738,7 +821,12 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_industrial_symbiosis_pathways"),
     )
-    op.create_index("ix_pathways_status", "industrial_symbiosis_pathways", ["pathway_status"], unique=False)
+    op.create_index(
+        "ix_pathways_status",
+        "industrial_symbiosis_pathways",
+        ["pathway_status"],
+        unique=False,
+    )
 
     # ── pathway_stages ──
     op.create_table(
@@ -758,7 +846,9 @@ def upgrade() -> None:
         sa.Column("stage_order", sa.Integer(), nullable=False, index=True),
         sa.Column("stage_type", sa.String(length=64), nullable=False),
         sa.Column("node_id", postgresql.UUID(as_uuid=True), nullable=True, index=True),
-        sa.Column("relationship_id", postgresql.UUID(as_uuid=True), nullable=True, index=True),
+        sa.Column(
+            "relationship_id", postgresql.UUID(as_uuid=True), nullable=True, index=True
+        ),
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("evidence_reference", sa.String(length=255), nullable=True),
         sa.Column(
@@ -823,7 +913,9 @@ def upgrade() -> None:
         ),
         sa.Column("action", sa.String(length=32), nullable=False),
         sa.Column("entity_type", sa.String(length=64), nullable=False),
-        sa.Column("entity_id", postgresql.UUID(as_uuid=True), nullable=False, index=True),
+        sa.Column(
+            "entity_id", postgresql.UUID(as_uuid=True), nullable=False, index=True
+        ),
         sa.Column(
             "metadata",
             postgresql.JSONB(astext_type=sa.Text()),
@@ -854,7 +946,12 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name="pk_graph_review_events"),
     )
-    op.create_index("ix_graph_review_events_entity", "graph_review_events", ["entity_type", "entity_id"], unique=False)
+    op.create_index(
+        "ix_graph_review_events_entity",
+        "graph_review_events",
+        ["entity_type", "entity_id"],
+        unique=False,
+    )
 
 
 def downgrade() -> None:
@@ -875,10 +972,14 @@ def downgrade() -> None:
     op.drop_index("ix_facilities_status", table_name="facilities")
     op.drop_table("facilities")
     op.drop_index("ix_gr_evidence_org", table_name="graph_relationship_evidence")
-    op.drop_index("ix_gr_evidence_evidence_record", table_name="graph_relationship_evidence")
+    op.drop_index(
+        "ix_gr_evidence_evidence_record", table_name="graph_relationship_evidence"
+    )
     op.drop_table("graph_relationship_evidence")
     op.drop_index("ix_graph_relationships_org_status", table_name="graph_relationships")
-    op.drop_index("ix_graph_relationships_source_type", table_name="graph_relationships")
+    op.drop_index(
+        "ix_graph_relationships_source_type", table_name="graph_relationships"
+    )
     op.drop_table("graph_relationships")
     op.drop_index("ix_graph_nodes_canonical_id", table_name="graph_nodes")
     op.drop_index("ix_graph_nodes_type_status", table_name="graph_nodes")

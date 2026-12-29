@@ -2,6 +2,7 @@ import { useState, useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ClipboardList,
+  FileText,
   FlaskConical,
   Microscope,
   RefreshCw,
@@ -13,6 +14,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { PageContainer } from '@/components/layout/PageContainer';
+import { getApiError } from '@/utils/apiError';
 import {
   SUITABILITY_OUTCOME_LABELS,
   SUITABILITY_OUTCOME_TONES,
@@ -27,6 +29,7 @@ import {
 import {
   applicationSuitabilityService,
 } from './api.service';
+import { reportsService } from '@/features/reports/api.service';
 import { materialIntelligenceService } from '@/features/material-intelligence/api.service';
 
 function OutcomeBadge({ outcome }: { outcome: string | null }) {
@@ -70,6 +73,8 @@ export function ApplicationSuitabilityPage() {
     ApplicationRequirementAssessment[]
   >([]);
   const [isEvaluating, setIsEvaluating] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [isGeneratingReport, setIsGeneratingReport] = useState(false);
 
   const profilesQuery = useQuery({
     queryKey: ['application-suitability', 'profiles'],
@@ -104,6 +109,25 @@ export function ApplicationSuitabilityPage() {
       console.error('Suitability evaluation failed', error);
     } finally {
       setIsEvaluating(false);
+    }
+  }, [selectedProfileId, selectedApplicationId, queryClient]);
+
+  const handleGenerateReport = useCallback(async () => {
+    if (!selectedProfileId || !selectedApplicationId) return;
+    setReportError(null);
+    setIsGeneratingReport(true);
+    try {
+      await reportsService.generateReport({
+        material_profile_id: selectedProfileId,
+        application_id: selectedApplicationId,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['reports', 'list'],
+      });
+    } catch (error) {
+      setReportError(getApiError(error).message);
+    } finally {
+      setIsGeneratingReport(false);
     }
   }, [selectedProfileId, selectedApplicationId, queryClient]);
 
@@ -466,6 +490,11 @@ export function ApplicationSuitabilityPage() {
                 )}
               </section>
 
+              {reportError && (
+                <Alert variant="error" title="Report generation failed">
+                  {reportError}
+                </Alert>
+              )}
               <div className="mt-4 flex items-center gap-2">
                 <Button
                   variant="secondary"
@@ -483,6 +512,18 @@ export function ApplicationSuitabilityPage() {
                 >
                   <RefreshCw className="h-4 w-4" />
                   Re-evaluate
+                </Button>
+                <Button
+                  onClick={handleGenerateReport}
+                  disabled={
+                    !selectedProfileId ||
+                    !selectedApplicationId ||
+                    isGeneratingReport
+                  }
+                  isLoading={isGeneratingReport}
+                >
+                  <FileText className="h-3.5 w-3.5 mr-1" aria-hidden="true" />
+                  Generate report
                 </Button>
               </div>
             </>

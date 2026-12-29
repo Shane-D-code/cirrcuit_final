@@ -22,8 +22,10 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDPrimaryKeyMixin
+from app.models.standard import StandardClause
 
 if TYPE_CHECKING:
+    from app.models.application_requirement_version import ApplicationRequirementVersion
     from app.models.material_profile import MaterialProfile
     from app.models.material_property_observation import MaterialPropertyObservation
     from app.models.property_definition import PropertyDefinition
@@ -137,6 +139,16 @@ class ApplicationRequirement(Base, UUIDPrimaryKeyMixin):
     measurement_basis: Mapped[str | None] = mapped_column(String(50), nullable=True)
     conditions_description: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Optional link to a governed standard clause. When set, the requirement is
+    # traceable to standard -> edition -> clause. Optional so existing
+    # requirements without a standards source remain valid. Added by migration
+    # 0009_standards_intelligence.
+    standard_clause_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("standard_clauses.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -154,9 +166,15 @@ class ApplicationRequirement(Base, UUIDPrimaryKeyMixin):
         foreign_keys=[application_id],
     )
     property_definition: Mapped[PropertyDefinition | None] = relationship()
+    standard_clause: Mapped[StandardClause | None] = relationship()
     assessments: Mapped[list[ApplicationRequirementAssessment]] = relationship(
         back_populates="requirement",
         cascade="all, delete-orphan",
+    )
+    versions: Mapped[list[ApplicationRequirementVersion]] = relationship(
+        back_populates="requirement",
+        cascade="all, delete-orphan",
+        order_by="ApplicationRequirementVersion.version_number",
     )
 
 

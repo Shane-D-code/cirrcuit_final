@@ -1,16 +1,14 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
+    Float,
     ForeignKey,
+    Integer,
     String,
     Text,
-    Integer,
-    Float,
-    DateTime,
     text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
@@ -50,40 +48,51 @@ class MeasurementCondition(Base, TimestampMixin):
         nullable=False,
     )
     temperature_celsius: Mapped[float | None] = mapped_column(
-        Float, nullable=True,
+        Float,
+        nullable=True,
     )
     pressure_pa: Mapped[float | None] = mapped_column(
-        Float, nullable=True,
+        Float,
+        nullable=True,
     )
     moisture_basis: Mapped[str | None] = mapped_column(
-        String(50), nullable=True,
+        String(50),
+        nullable=True,
     )
     dry_wet_basis: Mapped[str | None] = mapped_column(
-        String(10), nullable=True,
+        String(10),
+        nullable=True,
     )
     sample_preparation: Mapped[str | None] = mapped_column(
-        Text, nullable=True,
+        Text,
+        nullable=True,
     )
     particle_size_fraction: Mapped[str | None] = mapped_column(
-        String(100), nullable=True,
+        String(100),
+        nullable=True,
     )
     test_method: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     testing_standard: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     instrument_or_laboratory: Mapped[str | None] = mapped_column(
-        String(255), nullable=True,
+        String(255),
+        nullable=True,
     )
     measurement_duration_minutes: Mapped[int | None] = mapped_column(
-        Integer, nullable=True,
+        Integer,
+        nullable=True,
     )
     environmental_conditions: Mapped[str | None] = mapped_column(
-        Text, nullable=True,
+        Text,
+        nullable=True,
     )
 
     # Reference to the parent observation
-    observation: Mapped["MaterialPropertyObservation"] = relationship(
+    observation: Mapped[MaterialPropertyObservation] = relationship(
         foreign_keys=[material_property_observation_id],
     )

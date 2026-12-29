@@ -15,12 +15,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import ForbiddenError, NotFoundError, ValidationError
+from app.models.application_requirement_version import ApplicationRequirementVersion
 from app.models.industrial_application import (
     ApplicationRequirement,
     IndustrialApplication,
 )
 from app.models.material_profile import MaterialProfile
 from app.models.property_definition import PropertyDefinition
+from app.models.standard import StandardClause
 from app.models.user import User, UserRole
 
 _WRITE_ROLES = {UserRole.ADMIN, UserRole.ANALYST, UserRole.OPERATOR}
@@ -226,6 +228,7 @@ class ApplicationService:
         measurement_basis: str | None = None,
         conditions_description: str | None = None,
         notes: str | None = None,
+        standard_clause_id: uuid.UUID | None = None,
         current_user: User,
     ) -> ApplicationRequirement:
         """Create a technical requirement for an application."""
@@ -252,6 +255,14 @@ class ApplicationService:
             if definition is None:
                 raise NotFoundError(
                     "property_definition_not_found", "Property definition not found."
+                )
+
+        # Validate standard clause link if supplied.
+        if standard_clause_id is not None:
+            clause = self._session.get(StandardClause, standard_clause_id)
+            if clause is None:
+                raise NotFoundError(
+                    "standard_clause_not_found", "Standard clause not found."
                 )
 
         existing = self._session.scalar(
@@ -283,6 +294,7 @@ class ApplicationService:
             measurement_basis=measurement_basis,
             conditions_description=conditions_description,
             notes=notes,
+            standard_clause_id=standard_clause_id,
             created_at=datetime.now(UTC),
             updated_at=datetime.now(UTC),
         )
@@ -326,9 +338,10 @@ class ApplicationService:
         requirement: ApplicationRequirement,
         *,
         current_user: User,
+        change_reason: str | None = None,
         **kwargs: Any,
     ) -> ApplicationRequirement:
-        """Update a requirement with access control."""
+        """Update a requirement with access control, creating a version snapshot."""
         application = self.get_application(requirement.application_id)
         if application is None:
             raise NotFoundError("application_not_found", "Application not found.")
@@ -346,6 +359,50 @@ class ApplicationService:
                 "Only ADMIN users can update requirements for global applications.",
             )
 
+        # Create a version snapshot before applying changes.
+        existing_versions = self._session.scalars(
+            select(ApplicationRequirementVersion).where(
+                ApplicationRequirementVersion.requirement_id == requirement.id
+            )
+        ).all()
+        next_version = len(existing_versions) + 1
+
+        snapshot_data = {
+            "requirement_code": requirement.requirement_code,
+            "preferred_name": requirement.preferred_name,
+            "description": requirement.description,
+            "requirement_type": requirement.requirement_type,
+            "property_definition_id": (
+                str(requirement.property_definition_id)
+                if requirement.property_definition_id
+                else None
+            ),
+            "standard_clause_id": (
+                str(requirement.standard_clause_id)
+                if requirement.standard_clause_id
+                else None
+            ),
+            "required_value": requirement.required_value,
+            "required_unit": requirement.required_unit,
+            "min_value": requirement.min_value,
+            "max_value": requirement.max_value,
+            "is_mandatory": requirement.is_mandatory,
+            "test_method": requirement.test_method,
+            "test_standard": requirement.test_standard,
+            "measurement_basis": requirement.measurement_basis,
+            "conditions_description": requirement.conditions_description,
+            "notes": requirement.notes,
+        }
+
+        version = ApplicationRequirementVersion(
+            requirement_id=requirement.id,
+            version_number=next_version,
+            snapshot_data=snapshot_data,
+            changed_by_user_id=current_user.id,
+            change_reason=change_reason,
+        )
+        self._session.add(version)
+
         for key, value in kwargs.items():
             if hasattr(requirement, key):
                 setattr(requirement, key, value)
@@ -353,6 +410,25 @@ class ApplicationService:
         self._session.commit()
         self._session.refresh(requirement)
         return requirement
+
+    def list_requirement_versions(
+        self,
+        requirement_id: uuid.UUID,
+    ) -> list[ApplicationRequirementVersion]:
+        """List all versions for a requirement."""
+        stmt = (
+            select(ApplicationRequirementVersion)
+            .where(ApplicationRequirementVersion.requirement_id == requirement_id)
+            .order_by(ApplicationRequirementVersion.version_number.asc())
+        )
+        return list(self._session.scalars(stmt).all())
+
+    def get_requirement_version(
+        self,
+        version_id: uuid.UUID,
+    ) -> ApplicationRequirementVersion | None:
+        """Get a specific requirement version."""
+        return self._session.get(ApplicationRequirementVersion, version_id)
 
     def delete_requirement(
         self,

@@ -2,11 +2,45 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.api.dependencies import AuthServiceDep, CurrentUser
 from app.core.config import get_settings
+from app.core.csrf import issue_csrf_cookie
+from app.core.rate_limit import get_rate_limiter
 from app.core.security import REFRESH_COOKIE_NAME
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
 from app.schemas.user import UserRead
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+
+_rate_limiter = get_rate_limiter()
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def _rate_limit(
+    request: Request,
+    *,
+    scope: str,
+    limit: int,
+) -> None:
+    """Reject the request with 429 when the rate limit is exceeded."""
+    settings = get_settings()
+    if not settings.rate_limit_enabled:
+        return
+    key = f"{scope}:{_client_ip(request)}"
+    result = _rate_limiter.check(key=key, limit=limit, window_seconds=60)
+    if not result.allowed:
+        from app.core.exceptions import AppError
+
+        raise AppError(
+            status_code=429,
+            code="rate_limited",
+            message="Too many requests. Please try again later.",
+            headers={"Retry-After": str(result.retry_after or 60)},
+        )
 
 
 def _refresh_cookie_path() -> str:
@@ -43,7 +77,12 @@ def clear_refresh_cookie(response: Response) -> None:
     status_code=status.HTTP_201_CREATED,
     summary="Register a new organisation administrator",
 )
-def register(payload: RegisterRequest, service: AuthServiceDep) -> UserRead:
+def register(
+    request: Request, payload: RegisterRequest, service: AuthServiceDep
+) -> UserRead:
+    _rate_limit(
+        request, scope="register", limit=get_settings().rate_limit_register_per_minute
+    )
     user = service.register(payload)
     return UserRead.model_validate(user)
 
@@ -54,8 +93,14 @@ def register(payload: RegisterRequest, service: AuthServiceDep) -> UserRead:
     summary="Authenticate and start a session",
 )
 def login(
-    payload: LoginRequest, response: Response, service: AuthServiceDep
+    request: Request,
+    payload: LoginRequest,
+    response: Response,
+    service: AuthServiceDep,
 ) -> TokenResponse:
+    _rate_limit(
+        request, scope="login", limit=get_settings().rate_limit_login_per_minute
+    )
     result = service.login(payload)
     set_refresh_cookie(response, result.refresh_token)
     return TokenResponse(
@@ -65,14 +110,28 @@ def login(
     )
 
 
+@router.get(
+    "/csrf-token",
+    summary="Issue a CSRF token for cookie-authenticated endpoints",
+)
+def csrf_token(response: Response) -> dict[str, str]:
+    token = issue_csrf_cookie(response)
+    return {"csrf_token": token}
+
+
 @router.post(
     "/refresh",
     response_model=TokenResponse,
     summary="Rotate the refresh token and issue a new access token",
 )
 def refresh(
-    request: Request, response: Response, service: AuthServiceDep
+    request: Request,
+    response: Response,
+    service: AuthServiceDep,
 ) -> TokenResponse:
+    _rate_limit(
+        request, scope="refresh", limit=get_settings().rate_limit_refresh_per_minute
+    )
     raw_refresh_token = request.cookies.get(REFRESH_COOKIE_NAME)
     result = service.refresh(raw_refresh_token)
     set_refresh_cookie(response, result.refresh_token)

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.membership import OrganisationMembership
     from app.models.organisation import Organisation
     from app.models.refresh_token import RefreshToken
 
@@ -75,7 +76,15 @@ class User(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         DateTime(timezone=True), nullable=True
     )
 
-    organisation: Mapped[Organisation] = relationship(back_populates="users")
+    organisation: Mapped[Organisation] = relationship(
+        back_populates="users",
+        foreign_keys="[User.organisation_id]",
+    )
+    memberships: Mapped[list[OrganisationMembership]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        foreign_keys="[OrganisationMembership.user_id]",
+    )
     refresh_tokens: Mapped[list[RefreshToken]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",

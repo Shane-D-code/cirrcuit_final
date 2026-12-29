@@ -94,6 +94,11 @@ class ExtractionResult(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     extractor_version: Mapped[str] = mapped_column(String(64), nullable=False)
     extraction_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    review_status: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        server_default=text("'pending'"),
+    )
     status: Mapped[ExtractionStatus] = mapped_column(
         Enum(
             ExtractionStatus,
@@ -240,6 +245,10 @@ class ExtractedProperty(Base, UUIDPrimaryKeyMixin):
         nullable=False,
         default=ExtractionStatus.UNVERIFIED,
         server_default=text("'UNVERIFIED'::extracted_property_status"),
+    )
+    model_revision: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    check_results: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
     evidence_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True),

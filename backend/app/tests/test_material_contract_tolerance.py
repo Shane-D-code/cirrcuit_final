@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.models.user import UserRole
 from app.modules.material_intelligence.services.property_comparability import (
     ComparabilityResult,
     ComparisonContext,
@@ -16,7 +18,6 @@ from app.modules.material_intelligence.services.property_comparability import (
     _get_conversion_factor,
     assess_comparability,
 )
-from app.models.user import UserRole
 
 
 def _create_profile(
@@ -121,7 +122,14 @@ def test_statistics_never_mixes_properties_units_or_bases_and_discloses(
     profile_id = _create_profile(client, ws)
     # Best-represented property is SiO2 (3 % dry, 1 % wet, 1 g/kg dry, 1 MPa dry)
     for value in (5.0, 5.2, 5.4):
-        _create_obs(client, ws, profile_id, numeric_value=value, property_name="SiO2", canonical_unit="%")
+        _create_obs(
+            client,
+            ws,
+            profile_id,
+            numeric_value=value,
+            property_name="SiO2",
+            canonical_unit="%",
+        )
     _create_obs(
         client,
         ws,
@@ -141,9 +149,24 @@ def test_statistics_never_mixes_properties_units_or_bases_and_discloses(
         canonical_unit="MPa",
     )
     # Different property (should be excluded from SiO2 summary)
-    _create_obs(client, ws, profile_id, numeric_value=7.0, property_name="Density", canonical_unit="g/cm3")
+    _create_obs(
+        client,
+        ws,
+        profile_id,
+        numeric_value=7.0,
+        property_name="Density",
+        canonical_unit="g/cm3",
+    )
     # Different basis for SiO2 (should be excluded)
-    _create_obs(client, ws, profile_id, numeric_value=6.0, property_name="SiO2", canonical_unit="%", measurement_basis="wet")
+    _create_obs(
+        client,
+        ws,
+        profile_id,
+        numeric_value=6.0,
+        property_name="SiO2",
+        canonical_unit="%",
+        measurement_basis="wet",
+    )
 
     stats = _stats(client, ws, profile_id)
     assert stats["property"] == "SiO2"
@@ -494,9 +517,7 @@ def test_review_accepts_json_body_and_records_review_event(
 ) -> None:
     ws = material_workspace()
     profile_id = _create_profile(client, ws)
-    obs = _create_obs(
-        client, ws, profile_id, observation_status="UNVERIFIED"
-    )
+    obs = _create_obs(client, ws, profile_id, observation_status="UNVERIFIED")
     submit = client.patch(
         f"/api/v1/material-intelligence/observations/{obs['id']}/review",
         headers=ws["headers"],

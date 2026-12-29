@@ -123,6 +123,7 @@ def create_node(
     current_user: CurrentUser,
     payload: GraphNodeCreate,
 ) -> Any:
+    _require_write_role(current_user)
     service = GraphNodeService(session)
     node = service.register_node(
         entity_type=payload.entity_type,
@@ -189,7 +190,7 @@ def list_nodes(
 )
 def get_node(*, session: DbSession, current_user: CurrentUser, node_id: UUID) -> Any:
     service = GraphNodeService(session)
-    return service.get_node(node_id)
+    return service.get_node(node_id, organisation_id=_org_id(current_user))
 
 
 @router.patch(
@@ -291,7 +292,9 @@ def get_relationship(
     *, session: DbSession, current_user: CurrentUser, relationship_id: UUID
 ) -> Any:
     service = GraphRelationshipService(session)
-    return service.get_relationship(relationship_id)
+    return service.get_relationship(
+        relationship_id, organisation_id=_org_id(current_user)
+    )
 
 
 @router.patch(

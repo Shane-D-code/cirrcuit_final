@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.material_property_observation import MaterialPropertyObservation
@@ -11,10 +11,10 @@ class MaterialPropertyObservationRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def get_by_id(self, observation_id: uuid.UUID) -> MaterialPropertyObservation | None:
-        return self._session.get(
-            MaterialPropertyObservation, observation_id
-        )
+    def get_by_id(
+        self, observation_id: uuid.UUID
+    ) -> MaterialPropertyObservation | None:
+        return self._session.get(MaterialPropertyObservation, observation_id)
 
     def get_by_profile(
         self, profile_id: uuid.UUID
@@ -44,12 +44,16 @@ class MaterialPropertyObservationRepository:
         )
         return list(self._session.scalars(stmt).all())
 
-    def create(self, observation: MaterialPropertyObservation) -> MaterialPropertyObservation:
+    def create(
+        self, observation: MaterialPropertyObservation
+    ) -> MaterialPropertyObservation:
         self._session.add(observation)
         self._session.flush()
         return observation
 
-    def update(self, observation: MaterialPropertyObservation) -> MaterialPropertyObservation:
+    def update(
+        self, observation: MaterialPropertyObservation
+    ) -> MaterialPropertyObservation:
         self._session.flush()
         return observation
 
@@ -61,7 +65,6 @@ class MaterialPropertyObservationRepository:
         self, profile_id: uuid.UUID
     ) -> list[tuple[MaterialPropertyObservation, MeasurementCondition | None]]:
         """Get observations with their measurement conditions (left join)."""
-        from sqlalchemy import outerjoin
 
         stmt = (
             select(MaterialPropertyObservation, MeasurementCondition)
@@ -74,6 +77,4 @@ class MaterialPropertyObservationRepository:
             .order_by(MaterialPropertyObservation.observed_at.desc())
         )
         results = self._session.execute(stmt).all()
-        return [
-            (obs, cond) for obs, cond in results
-        ]
+        return [(obs, cond) for obs, cond in results]

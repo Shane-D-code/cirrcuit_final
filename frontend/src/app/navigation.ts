@@ -1,19 +1,11 @@
 import {
-  ArrowRight,
-  BarChart3,
-  Building2,
-  CheckCircle2,
-  Cpu,
-  FileCheck2,
-  FlaskConical,
   LayoutDashboard,
-  Leaf,
   Layers,
-  Microscope,
-  Network,
-  RefreshCw,
   Shield,
-  Settings,
+  Network,
+  TrendingUp,
+  Truck,
+  BarChart3,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -25,131 +17,116 @@ export interface NavItem {
 }
 
 export interface NavSection {
+  key: string;
   label: string;
+  route: string;
+  icon: LucideIcon;
+  allowedRoles?: Array<'ADMIN' | 'ANALYST' | 'OPERATOR' | 'VIEWER'>;
   items: NavItem[];
 }
 
+/**
+ * CIRCUIT primary navigation sections — Simplified editorial structure.
+ */
 export const NAV_SECTIONS: NavSection[] = [
   {
-    label: 'Intelligence',
+    key: 'overview',
+    label: 'Overview',
+    route: '/overview',
+    icon: LayoutDashboard,
     items: [
       {
-        to: '/',
+        to: '/overview',
         label: 'Overview',
         icon: LayoutDashboard,
-        description: 'Platform status and industrial symbiosis workflow.',
+        description: 'Platform metrics, pending actions, alerts and recent activity.',
       },
+    ],
+  },
+  {
+    key: 'materials',
+    label: 'Materials',
+    route: '/materials',
+    icon: Layers,
+    items: [
       {
-        to: '/resources',
-        label: 'Resource Discovery',
+        to: '/materials/explorer',
+        label: 'Material Explorer',
         icon: Layers,
-        description: 'Industrial resource registry and material characterisation.',
-      },
-      {
-        to: '/material-intelligence',
-        label: 'Material Intelligence',
-        icon: Microscope,
-        description: 'Scientific material profiles, properties and comparability.',
-      },
-      {
-        to: '/application-suitability',
-        label: 'Application Suitability',
-        icon: CheckCircle2,
-        description: 'Evidence-based material-to-application suitability assessments.',
-      },
-      {
-        to: '/compatibility',
-        label: 'Compatibility',
-        icon: FlaskConical,
-        description: 'ECHO-Match scientific compatibility assessment.',
-      },
-      {
-        to: '/transformation',
-        label: 'Transformation',
-        icon: RefreshCw,
-        description: 'PATHFINDER treatment and transformation pathways.',
-      },
-      {
-        to: '/optimisation',
-        label: 'Network Optimisation',
-        icon: Network,
-        description: 'SYNERGY-OPT transport and resource allocation.',
-      },
-      {
-        to: '/digital-twin',
-        label: 'Digital Twin',
-        icon: Cpu,
-        description: 'Industrial exchange simulation environment.',
-      },
-      {
-        to: '/passports',
-        label: 'Material Passports',
-        icon: FileCheck2,
-        description: 'Traceability and chain-of-custody records.',
+        description: 'Search, browse and explore canonical material identities.',
       },
     ],
   },
   {
-    label: 'Knowledge Graph',
+    key: 'compliance',
+    label: 'Compliance',
+    route: '/compliance',
+    icon: Shield,
+    allowedRoles: ['ADMIN', 'ANALYST', 'OPERATOR'],
     items: [
       {
-        to: '/knowledge-graph',
-        label: 'Graph Explorer',
-        icon: Network,
-        description: 'Explore organisations, facilities, processes, and resource flows.',
-      },
-      {
-        to: '/knowledge-graph',
-        label: 'Facilities',
-        icon: Building2,
-        description: 'Industrial facilities and their operating organisation.',
-      },
-      {
-        to: '/knowledge-graph',
-        label: 'Industrial Processes',
-        icon: Cpu,
-        description: 'Manufacturing, treatment, and recovery processes.',
-      },
-      {
-        to: '/knowledge-graph',
-        label: 'Materials & By-products',
-        icon: Leaf,
-        description: 'Raw materials, waste streams, by-products, recovered resources.',
-      },
-      {
-        to: '/knowledge-graph',
-        label: 'Resource Flows',
-        icon: ArrowRight,
-        description: 'Material flows between processes and applications.',
-      },
-      {
-        to: '/knowledge-graph',
-        label: 'Symbiosis Pathways',
-        icon: RefreshCw,
-        description: 'Proposed and verified resource recovery pathways.',
-      },
-      {
-        to: '/knowledge-graph',
-        label: 'Relationship Review',
+        to: '/compliance/standards',
+        label: 'Standards',
         icon: Shield,
-        description: 'Review proposed and verified graph relationships.',
+        description: 'Governing standards, editions and clause requirements.',
       },
     ],
   },
   {
-    label: 'Workspace',
+    key: 'network',
+    label: 'Network',
+    route: '/network',
+    icon: Network,
     items: [
       {
-        to: '/reports',
-        label: 'Reports',
-        icon: BarChart3,
-        description: 'Decision-ready reporting and exports.',
+        to: '/network/summary',
+        label: 'Network',
+        icon: Network,
+        description: 'Facilities, processes, materials and resource opportunities.',
       },
+    ],
+  },
+  {
+    key: 'exchange',
+    label: 'Exchange',
+    route: '/exchange',
+    icon: TrendingUp,
+    items: [
       {
-        to: '/settings',
-        label: 'Settings',
-        icon: Settings,
-        description: 'Account and organisation configuration.',
+        to: '/exchange/opportunities',
+        label: 'Exchange',
+        icon: TrendingUp,
+        description: 'Supply-demand opportunities with predictive ranking.',
+      },
+    ],
+  },
+  {
+    key: 'transactions',
+    label: 'Transactions',
+    route: '/transactions',
+    icon: Truck,
+    allowedRoles: ['ADMIN', 'ANALYST', 'OPERATOR'],
+    items: [
+      {
+        to: '/transactions/quotes/inbox',
+        label: 'Transactions',
+        icon: Truck,
+        description: 'Quotes, orders, shipments and logistics.',
+      },
+    ],
+  },
+  {
+    key: 'intelligence',
+    label: 'Intelligence',
+    route: '/intelligence',
+    icon: BarChart3,
+    allowedRoles: ['ADMIN', 'ANALYST'],
+    items: [
+      {
+        to: '/intelligence',
+        label: 'Intelligence',
+        icon: BarChart3,
+        description: 'Quality, forecasting, recovery and predictive intelligence.',
       },
     ],
   },
@@ -157,6 +134,65 @@ export const NAV_SECTIONS: NavSection[] = [
 
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((section) => section.items);
 
+export function getSectionKey(pathname: string): string | undefined {
+  // Direct path matching first
+  for (const section of NAV_SECTIONS) {
+    if (pathname === section.route || pathname.startsWith(section.route + '/')) {
+      return section.key;
+    }
+  }
+
+  // Handle legacy route mappings for backwards compatibility
+  if (pathname.startsWith('/resources')) {
+    return 'materials';
+  }
+  if (pathname.startsWith('/policy') || pathname.startsWith('/standards') || pathname.startsWith('/assessments')) {
+    // /standards and /policy now part of compliance
+    return 'compliance';
+  }
+  if (pathname.startsWith('/commercial') || pathname.startsWith('/fulfilment')) {
+    return 'transactions';
+  }
+  if (pathname.startsWith('/matches')) {
+    return 'exchange';
+  }
+
+  return undefined;
+}
+
 export function getNavItem(pathname: string): NavItem | undefined {
   return NAV_ITEMS.find((item) => item.to === pathname);
 }
+
+/**
+ * Legacy route redirects so existing links keep working.
+ */
+export const LEGACY_ROUTE_REDIRECTS: Record<string, string> = {
+  '/': '/overview',
+  '/material-intelligence': '/materials/library',
+  '/application-suitability': '/materials/explorer',
+  '/compatibility': '/materials/explorer',
+  '/knowledge-graph': '/network/graph',
+  '/reports': '/materials/explorer',
+  '/settings': '/account',
+  '/standards/editions': '/compliance/standards/library',
+  '/network/overview': '/network/summary',
+  '/network/resource-flows': '/network/flows',
+  '/administration/system': '/administration/health',
+  '/transformation': '/network/summary',
+  '/optimisation': '/network/summary',
+  '/digital-twin': '/network/summary',
+  '/passports': '/materials/evidence',
+  // Section restructure redirects
+  '/standards': '/compliance/standards',
+  '/policy': '/compliance/obligations',
+  '/matches': '/exchange/opportunities',
+  '/commercial': '/transactions/quotes/inbox',
+  '/fulfilment': '/transactions/shipments',
+  '/assessments': '/materials/explorer',
+  '/resources/documents': '/materials/documents',
+  '/resources/materials': '/materials/library',
+  '/resources/materials/explore': '/materials/explorer',
+  '/resources/properties': '/materials/properties',
+  '/resources/evidence': '/materials/evidence',
+};

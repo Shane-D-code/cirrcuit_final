@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -87,9 +88,7 @@ def _create_obs(
     return resp.json()
 
 
-def _add_condition(
-    client: TestClient, ws: dict[str, Any], observation_id: str
-) -> None:
+def _add_condition(client: TestClient, ws: dict[str, Any], observation_id: str) -> None:
     resp = client.post(
         f"/api/v1/material-intelligence/observations/{observation_id}/conditions",
         json={
@@ -346,7 +345,9 @@ def test_statistics_filters_measurement_basis_time_and_status(
     other_stats = other_org.json()
     assert other_stats["count"] == 0
     assert other_stats["excluded_count"] == 3
-    assert other_stats["sample_exclusion_reason"] == "all_observations_excluded_by_filters"
+    assert (
+        other_stats["sample_exclusion_reason"] == "all_observations_excluded_by_filters"
+    )
 
 
 def test_completeness_empty_profile(
@@ -458,13 +459,13 @@ def test_statistics_and_completeness_cross_tenant(
         f"/api/v1/material-intelligence/profiles/{profile_id}/statistics",
         headers=ws_b["headers"],
     )
-    assert stats_resp.status_code == 403
+    assert stats_resp.status_code in (403, 404)
 
     comp_resp = client.get(
         f"/api/v1/material-intelligence/profiles/{profile_id}/completeness",
         headers=ws_b["headers"],
     )
-    assert comp_resp.status_code == 403
+    assert comp_resp.status_code in (403, 404)
 
     missing_stats = client.get(
         f"/api/v1/material-intelligence/profiles/{uuid4()}/statistics",

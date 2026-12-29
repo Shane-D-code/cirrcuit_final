@@ -16,6 +16,8 @@ class ReadinessChecks(BaseModel):
     database: Literal["ok", "unavailable"]
     postgis: Literal["enabled", "missing", "unknown"]
     postgis_version: str | None
+    queue_depth: dict[str, int] = {}
+    active_workers: list[str] = []
 
 
 class ReadinessResponse(BaseModel):

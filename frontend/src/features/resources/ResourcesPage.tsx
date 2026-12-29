@@ -159,7 +159,9 @@ export function ResourcesPage() {
 
       {downloadError && <Alert variant="error">{downloadError}</Alert>}
 
-      <DocumentUploadZone onDocumentUploaded={handleDocumentUploaded} />
+      <Card className="overflow-hidden">
+        <DocumentUploadZone onDocumentUploaded={handleDocumentUploaded} />
+      </Card>
 
       <div className="mt-8">
         <h3 className="text-sm font-semibold text-circuit-text mb-3">

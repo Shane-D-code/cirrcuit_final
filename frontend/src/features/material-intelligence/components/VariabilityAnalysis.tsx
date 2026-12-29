@@ -475,6 +475,48 @@ export function VariabilityAnalysis({ profileId }: VariabilityAnalysisProps) {
                 </>
               )}
 
+              {stats.q1 !== null && stats.q3 !== null && stats.iqr !== null && stats.observation_count !== 0 ? (
+                <div className="rounded-lg border border-circuit-amber/30 bg-circuit-amber/[0.04] p-3.5">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-circuit-amber" aria-hidden="true" />
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-circuit-amber">
+                      Outlier bounds (IQR method)
+                    </h3>
+                  </div>
+                  <p className="mt-1 text-[10px] leading-relaxed text-circuit-text">
+                    Values below <span className="font-mono text-circuit-text">{formatNumber(stats.q1! - 1.5 * stats.iqr!)}</span> or above <span className="font-mono text-circuit-text">{formatNumber(stats.q3! + 1.5 * stats.iqr!)}</span> are flagged as potential outliers. Anomaly flags do not imply invalid observations — review context before acting.
+                  </p>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-4">
+                    <StatTile
+                      label="Q1 (25th percentile)"
+                      value={formatNumber(stats.q1)}
+                      unit={unit}
+                    />
+                    <StatTile
+                      label="Q3 (75th percentile)"
+                      value={formatNumber(stats.q3)}
+                      unit={unit}
+                    />
+                    <StatTile
+                      label="Lower outlier bound"
+                      value={formatNumber(stats.q1! - 1.5 * stats.iqr!)}
+                      unit={unit}
+                    />
+                    <StatTile
+                      label="Upper outlier bound"
+                      value={formatNumber(stats.q3! + 1.5 * stats.iqr!)}
+                      unit={unit}
+                    />
+                  </div>
+                  <p className="mt-2 text-[10px] leading-relaxed text-circuit-muted">
+                    Outlier detection uses the interquartile range (IQR) method: values
+                    outside [Q1 − 1.5×IQR, Q3 + 1.5×IQR] are potential anomalies. This is
+                    a statistical flag, not a determination of invalidity — no observation
+                    is automatically rejected or modified based on outlier status alone.
+                  </p>
+                </div>
+              ) : null}
+
               <div className="rounded-lg border border-circuit-border bg-circuit-void/25 p-3.5">
                 <h3 className="text-xs font-semibold uppercase tracking-[0.12em] text-circuit-muted">
                   Statistical basis & disclosures

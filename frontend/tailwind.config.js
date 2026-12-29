@@ -5,71 +5,136 @@ export default {
     extend: {
       colors: {
         circuit: {
-          void: '#040907',
-          bg: '#060d0a',
-          surface: '#0a1511',
-          raised: '#0e1d17',
-          overlay: '#12261e',
-          border: '#1c3329',
-          'border-strong': '#2a4b3c',
-          text: '#e8f1ec',
-          muted: '#93aa9e',
-          faint: '#647d70',
-          forest: '#0f3d2e',
-          emerald: '#10b981',
-          lime: '#a3e635',
-          cyan: '#22d3ee',
-          amber: '#f59e0b',
-          danger: '#f87171',
+          // Surfaces
+          bg: 'var(--paper)',
+          surface: 'var(--paper-warm)',
+          card: 'var(--paper)',
+          
+          // Typography
+          text: 'var(--ink)',
+          primary: 'var(--ink)',
+          secondary: 'var(--ink-secondary)',
+          muted: 'var(--muted)',
+          
+          // Deep/Dark
+          deep: '#1A1A1A',
+          
+          // Pastels
+          accent: 'var(--sage)',
+          light: 'var(--pink)',
+          info: 'var(--cyan)',
+          
+          // Borders
+          border: 'var(--border)',
+          borderSoft: 'var(--border-soft)',
+          
+          // Semantic
+          moss: 'var(--success)',
+          error: 'var(--danger)',
+          neutral: 'var(--muted)',
         },
       },
       fontFamily: {
-        sans: [
-          'Inter',
-          'ui-sans-serif',
-          'system-ui',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          '"Segoe UI"',
-          'sans-serif',
-        ],
-        mono: [
-          '"JetBrains Mono"',
-          '"SFMono-Regular"',
-          'ui-monospace',
-          'Menlo',
-          'Consolas',
-          'monospace',
-        ],
+        body: 'var(--font-body)',
+        display: 'var(--font-display)',
+        heading: 'var(--font-heading)',
+        sans: 'var(--font-body)',
+        serif: 'var(--font-display)',
+        mono: 'var(--font-mono)',
+      },
+      fontSize: {
+        'hero': 'var(--text-hero)',
+        'major': 'var(--text-major)',
+        'page': 'var(--text-page)',
+        'section': 'var(--text-section)',
+        'card': 'var(--text-card)',
+        'xs': 'var(--text-xs)',
+        'sm': 'var(--text-sm)',
+        'base': 'var(--text-body)',
+        'lg': 'var(--text-body-lg)',
+        'xl': 'var(--text-card)',
+        '2xl': 'var(--text-section)',
+        '3xl': 'var(--text-page)',
+        '4xl': 'var(--text-major)',
+        '5xl': 'var(--text-hero)',
+      },
+      lineHeight: {
+        'tight': 'var(--leading-tight)',
+        'snug': 'var(--leading-snug)',
+        'normal': 'var(--leading-normal)',
+        'relaxed': 'var(--leading-relaxed)',
+        'loose': 'var(--leading-loose)',
+      },
+      letterSpacing: {
+        'tighter': 'var(--tracking-tighter)',
+        'tight': 'var(--tracking-tight)',
+        'normal': 'var(--tracking-normal)',
+        'wide': 'var(--tracking-wide)',
+        'wider': 'var(--tracking-wider)',
+        'widest': 'var(--tracking-widest)',
+      },
+      borderRadius: {
+        none: '0px',
+        sm: 'var(--radius-sm)',
+        DEFAULT: 'var(--radius-md)',
+        md: 'var(--radius-md)',
+        lg: 'var(--radius-lg)',
+        xl: 'var(--radius-xl)',
+        pill: 'var(--radius-pill)',
       },
       boxShadow: {
-        panel: '0 18px 45px -28px rgba(0, 0, 0, 0.8)',
-        'glow-lime': '0 0 0 1px rgba(163, 230, 53, 0.25), 0 10px 35px -18px rgba(163, 230, 53, 0.4)',
+        sm: 'var(--shadow-sm)',
+        DEFAULT: 'var(--shadow-md)',
+        md: 'var(--shadow-md)',
+        lg: 'var(--shadow-lg)',
+        card: 'none',
+        'card-hover': 'var(--shadow-sm)',
+        panel: 'var(--shadow-md)',
       },
-      backgroundImage: {
-        'grid-faint':
-          'linear-gradient(rgba(34, 211, 238, 0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(34, 211, 238, 0.035) 1px, transparent 1px)',
+      transitionDuration: {
+        fast: 'var(--duration-fast)',
+        normal: 'var(--duration-normal)',
+        slow: 'var(--duration-slow)',
+      },
+      animation: {
+        'fade-in': 'fadeIn 180ms ease-out both',
+        'fade-up': 'fadeUp 220ms ease-out both',
+        'slide-in': 'slideIn 200ms ease-out both',
       },
       keyframes: {
-        'fade-up': {
-          '0%': { opacity: '0', transform: 'translateY(6px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        'fade-in': {
+        fadeIn: {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
         },
-        'pulse-soft': {
-          '0%, 100%': { opacity: '1' },
-          '50%': { opacity: '0.45' },
+        fadeUp: {
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        slideIn: {
+          '0%': { transform: 'translateX(-100%)' },
+          '100%': { transform: 'translateX(0)' },
         },
       },
-      animation: {
-        'fade-up': 'fade-up 320ms ease-out both',
-        'fade-in': 'fade-in 240ms ease-out both',
-        'pulse-soft': 'pulse-soft 2.2s ease-in-out infinite',
+      spacing: {
+        'xs': 'var(--space-xs)',
+        'sm': 'var(--space-sm)',
+        'md': 'var(--space-md)',
+        'lg': 'var(--space-lg)',
+        'xl': 'var(--space-xl)',
+        '2xl': 'var(--space-2xl)',
+        '3xl': 'var(--space-3xl)',
+        '4xl': 'var(--space-4xl)',
       },
     },
   },
+  safelist: [
+    {
+      pattern: /^(bg|border|text|ring|focus-visible:ring)-(circuit)-(info|primary|secondary|accent|moss|error|surface|deep|light|muted|border|borderSoft|text)(\/\d+)?$/,
+      variants: ['hover', 'focus', 'focus-visible', 'active', 'disabled', 'group-hover'],
+    },
+    {
+      pattern: /^(badge|feature-card|graph-paper)-(sage|pink|cyan|neutral|ivory)$/,
+    },
+  ],
   plugins: [],
 };

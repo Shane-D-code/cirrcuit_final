@@ -3,9 +3,10 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.core.security import hash_password
+from app.db.tenant import set_tenant_context
 from app.db.session import SessionLocal
 from app.models.organisation import Organisation
 from app.models.user import User, UserRole
@@ -41,7 +42,10 @@ def _new_session():
 
 
 def _create_organisation(session, name="Job Foundry") -> Organisation:
+    org_id = uuid4()
+    set_tenant_context(session, org_id)
     organisation = Organisation(
+        id=org_id,
         name=name,
         slug=f"job-foundry-{uuid4().hex[:6]}",
         industry_type="Manufacturing",
@@ -53,6 +57,7 @@ def _create_organisation(session, name="Job Foundry") -> Organisation:
 
 
 def _create_user(session, organisation, role=UserRole.ADMIN) -> User:
+    set_tenant_context(session, organisation.id)
     user = User(
         email=f"job-{uuid4().hex[:6]}@example.com",
         full_name="Job Runner",
@@ -75,6 +80,7 @@ def _create_document(
     status=DocumentStatus.ACTIVE,
     processing_status=ProcessingStatus.UPLOADED,
 ) -> IndustrialDocument:
+    set_tenant_context(session, organisation.id)
     document = IndustrialDocument(
         id=uuid4(),
         organisation_id=organisation.id,
@@ -102,6 +108,7 @@ def _create_job(
     attempt_count=0,
     max_attempts=3,
 ) -> IngestionJob:
+    set_tenant_context(session, organisation.id)
     job = IngestionJob(
         id=uuid4(),
         organisation_id=organisation.id,
@@ -117,6 +124,7 @@ def _create_job(
 
 
 def _stored_pdf_document(session, organisation, user) -> IndustrialDocument:
+    set_tenant_context(session, organisation.id)
     storage = get_document_storage()
     document_id = uuid4()
     content = b"%PDF-1.4\n%%EOF\n"
@@ -244,6 +252,9 @@ def test_missing_document_fails_job_safely() -> None:
         job = _create_job(session, organisation, document)
         job_id = job.id
         session.commit()
+        # Simulate a fresh worker session: drop identity-map objects loaded from
+        # the other tenant so RLS hides its document as it would in production.
+        session.expunge_all()
 
         runner = IngestionJobRunner(session, get_document_storage())
         result = runner.run_job(job_id)
@@ -313,7 +324,11 @@ def test_interrupted_jobs_are_recovered_on_restart() -> None:
         session.commit()
 
         queued_ids = recover_interrupted_jobs(session)
-        assert set(queued_ids) == {running_job.id}
+        # Filter to jobs created in this test (previous tests may have left
+        # queued jobs in the shared database).
+        test_job_ids = {running_job.id, exhausted_job.id}
+        actual_queued = set(queued_ids) & test_job_ids
+        assert actual_queued == {running_job.id}
 
         refreshed_running = session.get(IngestionJob, running_job.id)
         assert refreshed_running.status is IngestionJobStatus.QUEUED

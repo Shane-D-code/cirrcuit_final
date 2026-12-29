@@ -51,6 +51,55 @@ Each step must remain traceable to evidence and algorithm/model versions; no ste
 unverified outputs as established fact. Human review and uncertainty display are required before any
 recommendation is treated as decision-grade.
 
+### Delivered ahead of plan — Phase 4: explainable supply-demand matching
+
+The ECHO-Match compatibility step (workflow step 4) and commercial matching were delivered ahead of
+the batch plan as Phase 4 (`backend/app/modules/matching/`, frontend `/matches/*`):
+
+- Module A: deterministic pre-scoring eligibility (organisations, listings, concepts, permits,
+  quantity, availability, mandatory suitability and evidence).
+- Module B: suitability via the existing shared engine (no independent implementation).
+- Module C: commercial ranking of eligible candidates with versioned documented weights
+  (`phase4.default.v1`).
+- Module D: delivered cost with separately stored estimated/confirmed components.
+- Module E: explainable results (reasons, missing information, cost breakdown, distance,
+  evidence inspector).
+- Module F: append-only match history with TTL expiration, invalidation and change-triggered
+  re-evaluation (never overwrites).
+- Module G: matching dashboard, recommended matches, details, comparison, suitability panel, cost
+  breakdown, evidence inspector and history, wired to real backend endpoints.
+- Module H: PostGIS straight-line distance and geographic filtering, always labelled as
+  non-freight-route distance.
+
+See `docs/MATCHING_ENGINE.md` for the full specification, acceptance criteria and determinism
+statement.
+
+### Delivered ahead of plan — Phase 5: commercial transaction lifecycle
+
+The commercial agreement step following ECHO-Match was delivered as Phase 5
+(`backend/app/models/quotations.py`, `backend/app/services/quotation_service.py`,
+`backend/app/services/order_service.py`, `backend/app/services/notification_service.py`, frontend
+`/commercial/*`):
+
+- Module A: quote requests bound to buyer/seller organisations, supply/demand listings, optional
+  match references, quantity, target price, delivery terms, requirements and expiry.
+- Module B: structured, append-only offer revisions with itemised price breakdown, validity,
+  conditions and revision lineage.
+- Module C: validated negotiation state machine (submit, accept, reject, counteroffer, withdraw,
+  expire) with acting user and organisation on every action.
+- Module D: accepting an eligible offer atomically and idempotently creates exactly one order,
+  freezing the accepted revision, parties, listings, material profile version, assessment snapshot,
+  evidence/compliance references, quantity, price breakdown and delivery terms.
+- Module E: authorised, audited order lifecycle (`DRAFT` → `OFFERED` → `ACCEPTED` → `SCHEDULED` →
+  `IN_TRANSIT` → `DELIVERED` → `RECEIVED` → `CLOSED`, plus `CANCELLED` and `DISPUTED`).
+- Modules F–H: frontend Quote Request Inbox, Sent Quote Requests, Offer Composer, Negotiation
+  History, Offer Comparison, Order Dashboard, Order Details, Commercial Terms, Order Activity
+  Timeline and Notifications; durable retry-safe notification events; tamper protection and full
+  transition audit. No payment gateway introduced.
+
+See `docs/PHASE5_COMMERCIAL_TRANSACTION.md` for the full specification and verification commands.
+The remaining Batch 05 plan (digital twin, material passports) follows below.
+
 ## 3. Planned batches and modules
 
 Ordering may be refined after user research, but dependencies below are deliberate.
@@ -185,3 +234,32 @@ Batch 02 can rely on the following stable interfaces and patterns:
   algorithms.
 - Tenant isolation, append-only audit and least-privilege access remain non-negotiable.
 - Production claims require the corresponding hardening controls, not just passing local tests.
+
+## 7. Phase 8 — Policy Intelligence & Policy-Grounded AI
+
+Phase 8 is a new regulatory intelligence phase, delivered in four milestones
+(8A–8D). It answers five questions: what regulations exist; which apply to a
+material/organisation/facility/activity/transaction; what evidence is required;
+whether the evidence supports an assessment; and what has changed.
+
+**Milestone 8A — Regulatory Foundation: DELIVERED.**
+- Regulatory source registry, document versioning, amendment/supersession
+  relationships.
+- Integration with existing ingestion, OCR, extraction and durable-job
+  infrastructure (no duplication).
+- Candidate clause extraction with full source provenance.
+- Human extraction review workspace (pending → approved / rejected / …).
+- Initial verified Indian fly ash regulatory corpus path (controlled manual
+  ingestion, official sources only, reviewer-verified).
+- Endpoints under `/api/v1/policy/*`; frontend `Policy Intelligence`
+  navigation section.
+
+**Milestones 8B–8D: planned (not started).**
+- 8B: Structured policy KB, knowledge graph, deterministic applicability
+  engine, organisation/facility compliance profiles, compliance assessments.
+- 8C: Policy RAG, grounded assistant, model training/evaluation pipeline,
+  model registry.
+- 8D: Regulatory change intelligence, reassessment workflows, notifications,
+  exchange integration (listings/matching/quotes/fulfilment).
+
+Migration head after 8A: `0025_policy_clauses_review`.

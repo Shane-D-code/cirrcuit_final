@@ -80,6 +80,9 @@ def test_node_organisation_scoping(db_session, organisation_id):
 
 
 def test_global_reference_node_distinguishable(db_session):
+    from app.db.tenant import set_tenant_context
+
+    set_tenant_context(db_session, uuid.uuid4())
     service = GraphNodeService(db_session)
     node = service.register_node(
         entity_type="MATERIAL_CONCEPT",

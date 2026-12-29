@@ -71,6 +71,9 @@ class ApplicationRequirementBase(BaseModel):
     description: str | None = None
     requirement_type: str = Field(default="OTHER", min_length=1, max_length=64)
     property_definition_id: UUID | None = None
+    # Optional structured link to a governed standard clause. When set, the
+    # requirement is traceable to standard -> edition -> clause.
+    standard_clause_id: UUID | None = None
     required_value: str | None = None
     required_unit: str | None = Field(default=None, max_length=64)
     min_value: float | None = None
@@ -118,6 +121,8 @@ class ApplicationRequirementRead(BaseModel):
     description: str | None
     requirement_type: str
     property_definition_id: str | None
+    # Optional structured link to a governed standard clause.
+    standard_clause_id: str | None = None
     required_value: str | None
     required_unit: str | None
     min_value: float | None
@@ -187,6 +192,11 @@ class ApplicationRequirementAssessmentRead(BaseModel):
     requirement_code: str | None
     requirement_name: str | None
     requirement_type: str | None
+    # Structured link to the governed standard clause (standard -> edition -> clause).
+    standard_clause_id: str | None = None
+    standard_id: str | None = None
+    standard_edition: str | None = None
+    standard_clause: str | None = None
     outcome: str
     comparability_grade: str | None
     observation_id: str | None
@@ -223,6 +233,32 @@ class SuitabilityAssessmentResponse(BaseModel):
 
     assessment: MaterialApplicationSuitabilityRead
     requirement_assessments: list[ApplicationRequirementAssessmentRead]
+
+
+# ── Multi-application comparison ────────────────────────────────────────────
+
+
+class MultiApplicationComparisonRequest(BaseModel):
+    """Request to evaluate one material profile against multiple applications."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    material_profile_id: UUID
+    application_ids: list[UUID] = Field(min_length=1, max_length=20)
+
+
+class MultiApplicationComparisonApplicationResult(BaseModel):
+    """Per-application result within a multi-application comparison."""
+
+    assessment: MaterialApplicationSuitabilityRead
+    requirement_assessments: list[ApplicationRequirementAssessmentRead]
+
+
+class MultiApplicationComparisonResponse(BaseModel):
+    """Full multi-application comparison response."""
+
+    material_profile_id: str
+    results: list[MultiApplicationComparisonApplicationResult]
 
 
 # ── Helper serialisation functions ──────────────────────────────────────────
@@ -262,6 +298,9 @@ def serialize_requirement(req: Any) -> ApplicationRequirementRead:
         requirement_type=req.requirement_type,
         property_definition_id=(
             str(req.property_definition_id) if req.property_definition_id else None
+        ),
+        standard_clause_id=(
+            str(req.standard_clause_id) if req.standard_clause_id else None
         ),
         required_value=req.required_value,
         required_unit=req.required_unit,
@@ -304,6 +343,7 @@ def serialize_suitability(assessment: Any) -> MaterialApplicationSuitabilityRead
 def serialize_requirement_assessment(
     ra: Any,
     requirement: Any | None = None,
+    standard_detail: dict[str, str | None] | None = None,
 ) -> ApplicationRequirementAssessmentRead:
     return ApplicationRequirementAssessmentRead(
         id=str(ra.id),
@@ -312,6 +352,14 @@ def serialize_requirement_assessment(
         requirement_code=requirement.requirement_code if requirement else None,
         requirement_name=requirement.preferred_name if requirement else None,
         requirement_type=requirement.requirement_type if requirement else None,
+        standard_clause_id=(
+            str(requirement.standard_clause_id)
+            if requirement is not None and requirement.standard_clause_id
+            else None
+        ),
+        standard_id=standard_detail.get("standard_id") if standard_detail else None,
+        standard_edition=standard_detail.get("edition") if standard_detail else None,
+        standard_clause=standard_detail.get("clause") if standard_detail else None,
         outcome=ra.outcome,
         comparability_grade=ra.comparability_grade,
         observation_id=str(ra.observation_id) if ra.observation_id else None,

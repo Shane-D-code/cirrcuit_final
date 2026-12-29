@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, DateTime, Float, String, Text, text
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDPrimaryKeyMixin
+
+if TYPE_CHECKING:
+    from app.models.material_property_observation import MaterialPropertyObservation
 
 
 class PropertyDefinition(Base, UUIDPrimaryKeyMixin):
@@ -27,9 +33,7 @@ class PropertyDefinition(Base, UUIDPrimaryKeyMixin):
     data_type: Mapped[str] = mapped_column(String(50), nullable=False)
     canonical_unit: Mapped[str | None] = mapped_column(String(64), nullable=True)
     measurement_dimension: Mapped[str] = mapped_column(String(64), nullable=False)
-    measurement_method: Mapped[str | None] = mapped_column(
-        String(255), nullable=True
-    )
+    measurement_method: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_quantitative: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default=text("true")
     )
@@ -51,6 +55,9 @@ class PropertyDefinition(Base, UUIDPrimaryKeyMixin):
     min_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     max_value: Mapped[float | None] = mapped_column(Float, nullable=True)
     ontology_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    organisation_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -63,6 +70,6 @@ class PropertyDefinition(Base, UUIDPrimaryKeyMixin):
     )
 
     # Relationships
-    observations: Mapped[list["MaterialPropertyObservation"]] = relationship(
+    observations: Mapped[list[MaterialPropertyObservation]] = relationship(
         back_populates="property_definition",
     )

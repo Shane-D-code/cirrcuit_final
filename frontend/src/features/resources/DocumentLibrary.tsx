@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, Trash2, Archive } from 'lucide-react';
+import { Download, Trash2, Archive, FileText } from 'lucide-react';
 import {
   IngestionDocument,
   ProcessingStatus,
@@ -8,7 +8,6 @@ import { formatBytes, formatDateTime } from '@/utils/format';
 import { ingestionService } from '@/services/ingestion.service';
 import { getApiError } from '@/utils/apiError';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { JobStatusBadge } from './JobStatusBadge';
 
@@ -69,40 +68,42 @@ export function DocumentLibrary({
 
   if (isLoading) {
     return (
-      <Card className="p-6">
-        <div className="flex items-center justify-center py-14 text-circuit-muted">
-          Loading document library…
-        </div>
-      </Card>
+      <div className="flex min-h-[240px] items-center justify-center px-6 py-12 text-sm text-circuit-secondary">
+        Loading document library…
+      </div>
     );
   }
 
   if (documents.length === 0) {
     return (
-      <Card className="p-6">
-        <div className="flex flex-col items-center justify-center py-14 text-center">
-          <h3 className="text-sm font-semibold text-circuit-text">No documents yet</h3>
-          <p className="mt-1 text-sm text-circuit-muted">
-            Upload your first industrial document from the upload area above.
-          </p>
-        </div>
-      </Card>
+      <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full border border-circuit-border bg-circuit-surface text-circuit-secondary">
+          <FileText className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <h3 className="mt-3 text-base font-semibold tracking-tight text-circuit-text">
+          No documents yet
+        </h3>
+        <p className="mt-1 max-w-sm text-sm leading-relaxed text-circuit-secondary">
+          Upload your first industrial document with the Document intake panel to begin
+          building material intelligence.
+        </p>
+      </div>
     );
   }
 
   return (
-    <Card>
+    <div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full min-w-[720px] text-sm">
           <thead>
-            <tr className="border-b border-circuit-border/60 text-left text-[11px] uppercase tracking-[0.14em] text-circuit-faint">
-              <th className="pb-3 font-medium">Document</th>
-              <th className="pb-3 font-medium">Format</th>
-              <th className="pb-3 font-medium">Size</th>
-              <th className="pb-3 font-medium">Uploaded by</th>
-              <th className="pb-3 font-medium">Uploaded</th>
-              <th className="pb-3 font-medium">Processing status</th>
-              <th className="pb-3 font-medium text-right">Actions</th>
+            <tr className="border-b border-circuit-border/60 text-left text-[11px] uppercase tracking-[0.14em] text-circuit-secondary">
+              <th className="whitespace-nowrap px-4 py-3 font-medium first:pl-5">Document</th>
+              <th className="whitespace-nowrap px-4 py-3 font-medium">Format</th>
+              <th className="whitespace-nowrap px-4 py-3 font-medium">Size</th>
+              <th className="whitespace-nowrap px-4 py-3 font-medium">Uploaded by</th>
+              <th className="whitespace-nowrap px-4 py-3 font-medium">Uploaded</th>
+              <th className="whitespace-nowrap px-4 py-3 font-medium">Processing status</th>
+              <th className="whitespace-nowrap px-4 py-3 text-right font-medium last:pr-5">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-circuit-border/50">
@@ -111,73 +112,76 @@ export function DocumentLibrary({
               return (
                 <tr
                   key={document.id}
-                  className="hover:bg-circuit-overlay/30 transition-colors"
+                  className="transition-colors hover:bg-circuit-surface/60"
                 >
-                  <td className="py-4">
-                    <div className="flex items-center gap-3">
+                  <td className="px-4 py-3 align-middle first:pl-5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                       <button
                         type="button"
                         onClick={() => onSelect(document.id)}
-                        className="text-sm text-circuit-text hover:text-circuit-emerald underline-offset-4 hover:underline"
+                        className="min-w-0 max-w-[220px] truncate text-left text-sm font-medium text-circuit-text underline-offset-4 hover:text-circuit-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-primary/40"
                         aria-label={`View details for ${document.original_filename}`}
+                        title={document.original_filename}
                       >
                         {document.original_filename}
                       </button>
                       {error && (
-                        <span className="text-red-300 text-xs" role="alert">
+                        <span className="text-xs text-circuit-error" role="alert">
                           {error}
                         </span>
                       )}
                     </div>
-                    <span className="block text-[11px] font-mono text-circuit-faint">
+                    <span className="mt-0.5 block text-[11px] font-mono text-circuit-secondary">
                       {document.sha256_checksum.slice(0, 16)}…
                     </span>
                   </td>
-                  <td className="py-4">
+                  <td className="px-4 py-3 align-middle">
                     <Badge variant="cyan">{document.detected_format}</Badge>
                   </td>
-                  <td className="py-4 text-circuit-text">{formatBytes(document.file_size_bytes)}</td>
-                  <td className="py-4 text-circuit-text">
+                  <td className="whitespace-nowrap px-4 py-3 align-middle text-circuit-text">
+                    {formatBytes(document.file_size_bytes)}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3 align-middle text-circuit-text">
                     {document.uploaded_by_name ?? document.uploaded_by.slice(0, 8)}
                   </td>
-                  <td className="py-4 text-circuit-text">
+                  <td className="whitespace-nowrap px-4 py-3 align-middle text-circuit-text">
                     {formatDateTime(document.created_at)}
                   </td>
-                  <td className="py-4">
+                  <td className="whitespace-nowrap px-4 py-3 align-middle">
                     <JobStatusBadge status={document.processing_status} />
                     {document.latest_job && (
-                      <span className="ml-2 text-[10px] font-mono text-circuit-faint">
+                      <span className="ml-2 text-[10px] font-mono text-circuit-secondary">
                         {document.latest_job.progress_percentage}%
                       </span>
                     )}
                   </td>
-                  <td className="py-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="px-4 py-3 text-right align-middle last:pr-5">
+                    <div className="flex items-center justify-end gap-1">
                       <button
                         type="button"
                         onClick={() => handleDownload(document.id)}
-                        className="p-2 text-circuit-faint hover:text-circuit-text"
+                        className="rounded-md p-2 text-circuit-secondary transition-colors hover:bg-circuit-surface hover:text-circuit-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-primary/40"
                         title="Download original"
                         aria-label={`Download ${document.original_filename}`}
                       >
                         <Download className="h-4 w-4" aria-hidden="true" />
                       </button>
                       {!isTerminal(document.processing_status) &&
-                        document.status !== 'ARCHIVED' ? (
-                          <button
-                            type="button"
-                            onClick={() => handleArchive(document.id)}
-                            className="p-2 text-amber-300 hover:text-amber-200"
-                            title="Archive"
-                            aria-label={`Archive ${document.original_filename}`}
-                          >
-                            <Archive className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        ) : null}
+                      document.status !== 'ARCHIVED' ? (
+                        <button
+                          type="button"
+                          onClick={() => handleArchive(document.id)}
+                          className="rounded-md p-2 text-circuit-warning transition-colors hover:bg-circuit-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-primary/40"
+                          title="Archive"
+                          aria-label={`Archive ${document.original_filename}`}
+                        >
+                          <Archive className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => setDeleteConfirm(document.id)}
-                        className="p-2 text-circuit-faint hover:text-red-300"
+                        className="rounded-md p-2 text-circuit-secondary transition-colors hover:bg-circuit-surface hover:text-circuit-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-primary/40"
                         title="Delete"
                         aria-label={`Delete ${document.original_filename}`}
                       >
@@ -193,8 +197,8 @@ export function DocumentLibrary({
       </div>
 
       {deleteConfirm && (
-        <div className="mt-4 flex items-center gap-3 rounded-lg border border-circuit-border/60 bg-circuit-void/40 p-3">
-          <span className="text-sm text-circuit-text">
+        <div className="m-4 flex flex-wrap items-center gap-3 rounded-lg border border-circuit-border/60 bg-circuit-surface/60 p-3">
+          <span className="min-w-0 text-sm text-circuit-text">
             Delete "{documents.find((document) => document.id === deleteConfirm)?.original_filename}"?
           </span>
           <Button
@@ -209,9 +213,11 @@ export function DocumentLibrary({
           >
             Delete
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(null)}>Cancel</Button>
+          <Button variant="ghost" size="sm" onClick={() => setDeleteConfirm(null)}>
+            Cancel
+          </Button>
         </div>
       )}
-    </Card>
+    </div>
   );
 }

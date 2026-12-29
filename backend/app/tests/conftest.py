@@ -26,6 +26,8 @@ def _setting(name: str) -> str | None:
 
 
 _test_database_url = _setting("TEST_DATABASE_URL")
+os.environ["DATABASE_URL"] = _test_database_url
+os.environ["MIGRATION_DATABASE_URL"] = "postgresql+psycopg://circuit_user:circuit_pass@localhost:5432/circuit_test"
 if not _test_database_url:
     raise RuntimeError(
         "TEST_DATABASE_URL is not configured. Copy backend/.env.example to backend/.env "
@@ -42,11 +44,21 @@ if not (_parsed_test_url.database or "").endswith("_test"):
 # application module captures settings.
 os.environ["APP_ENV"] = "test"
 os.environ["DEBUG"] = "false"
-os.environ["DATABASE_URL"] = _test_database_url
 if _setting("JWT_SECRET_KEY"):
     os.environ["JWT_SECRET_KEY"] = _setting("JWT_SECRET_KEY") or ""
 if _setting("REFRESH_COOKIE_SECURE") is None:
     os.environ["REFRESH_COOKIE_SECURE"] = "false"
+
+# Rate limiting stays enabled in the test environment (the code path is still
+# exercised) but the limits are relaxed so the suite can register and authenticate
+# many isolated organisations without throttling legitimate test traffic. This
+# only affects the isolated test database/environment - production keeps its own
+# strict limits.
+os.environ["RATE_LIMIT_ENABLED"] = "true"
+os.environ["RATE_LIMIT_REGISTER_PER_MINUTE"] = "600"
+os.environ["RATE_LIMIT_LOGIN_PER_MINUTE"] = "600"
+os.environ["RATE_LIMIT_REFRESH_PER_MINUTE"] = "600"
+os.environ["RATE_LIMIT_API_PER_MINUTE"] = "6000"
 
 # Tests never write uploaded files into the development storage directory and never run
 # background processing implicitly; job engine tests invoke the runner explicitly.
@@ -70,8 +82,55 @@ def migrated_database() -> Generator[None, None, None]:
     """Rebuild the isolated test schema through the real Alembic migrations."""
     engine.dispose()
     alembic_config = Config(str(BACKEND_DIR / "alembic.ini"))
-    command.downgrade(alembic_config, "base")
+    alembic_config.set_main_option("sqlalchemy.url", _test_database_url)
+
+    # Grant the application role access before migration so that FORCE RLS
+    # policies and functions can reference tables during migration. Admin
+    # operations run as circuit_user (superuser) so grants succeed on all
+    # tables, including those created by earlier migrations.
+    import psycopg as _psycopg
+    _admin_dsn = "postgresql://circuit_user:circuit_pass@localhost:5432/circuit_test"
+    _admin_conn = _psycopg.connect(_admin_dsn)
+    _admin_conn.autocommit = True
+    _admin_cur = _admin_conn.cursor()
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public TO circuit_app")
+    _admin_cur.close()
+    _admin_conn.close()
+
     command.upgrade(alembic_config, "head")
+
+    # Re-grant after migration (new tables may have been created).
+    _admin_conn = _psycopg.connect(_admin_dsn)
+    _admin_conn.autocommit = True
+    _admin_cur = _admin_conn.cursor()
+    # circuit_user owns the migration-created SECURITY DEFINER functions
+    # (e.g. circuit_auth_email_exists) that must see all rows regardless of RLS
+    # tenant context.
+    _admin_cur.execute("ALTER ROLE circuit_user SUPERUSER")
+    _admin_cur.execute("ALTER ROLE circuit_definer SUPERUSER")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public TO circuit_app")
+    _admin_cur.close()
+    _admin_conn.close()
+    # Migrations run as circuit_user (superuser) so that RLS-protected DDL
+    # (e.g. function ownership changes) can execute; the application itself
+    # connects as circuit_app and needs ordinary table privileges.
+    import psycopg as _psycopg
+    _admin_dsn = _test_database_url.replace("postgresql+psycopg://", "postgresql://")
+    _admin_conn = _psycopg.connect(_admin_dsn)
+    _admin_conn.autocommit = True
+    _admin_cur = _admin_conn.cursor()
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO circuit_app")
+    _admin_cur.execute("GRANT ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public TO circuit_app")
+    _admin_cur.close()
+    _admin_conn.close()
     yield
     engine.dispose()
     shutil.rmtree(_TEST_STORAGE_DIR, ignore_errors=True)
@@ -171,6 +230,7 @@ def alembic_head(db_session: Session) -> str:
 def material_concept_factory(
     db_session: Session,
 ) -> Callable[..., Any]:
+    from app.db.tenant import clear_tenant_context, set_tenant_context
     from app.models.material_concept import MaterialConcept
 
     counter = itertools.count(1)
@@ -182,6 +242,9 @@ def material_concept_factory(
         ontology_version: str = "1.0",
     ) -> MaterialConcept:
         sequence = next(counter)
+        had_ctx = bool(db_session.info.get("tenant_org_id"))
+        if not had_ctx:
+            set_tenant_context(db_session, "00000000-0000-0000-0000-000000000000")
         concept = MaterialConcept(
             canonical_code=canonical_code or f"MAT-{uuid.uuid4().hex[:10]}-{sequence}",
             preferred_name=preferred_name or f"Test Material {sequence}",
@@ -191,6 +254,8 @@ def material_concept_factory(
         db_session.add(concept)
         db_session.flush()
         db_session.commit()
+        if not had_ctx:
+            clear_tenant_context(db_session)
         return concept
 
     return _create
@@ -200,6 +265,7 @@ def material_concept_factory(
 def property_definition_factory(
     db_session: Session,
 ) -> Callable[..., Any]:
+    from app.db.tenant import clear_tenant_context, set_tenant_context
     from app.models.property_definition import PropertyDefinition
 
     counter = itertools.count(1)
@@ -215,9 +281,11 @@ def property_definition_factory(
         ontology_version: str = "1.0",
     ) -> PropertyDefinition:
         sequence = next(counter)
+        had_ctx = bool(db_session.info.get("tenant_org_id"))
+        if not had_ctx:
+            set_tenant_context(db_session, "00000000-0000-0000-0000-000000000000")
         definition = PropertyDefinition(
-            property_code=property_code
-            or f"PROP-{uuid.uuid4().hex[:10]}-{sequence}",
+            property_code=property_code or f"PROP-{uuid.uuid4().hex[:10]}-{sequence}",
             preferred_name=preferred_name or f"Test Property {sequence}",
             property_category=property_category,
             data_type=data_type,
@@ -228,6 +296,8 @@ def property_definition_factory(
         db_session.add(definition)
         db_session.flush()
         db_session.commit()
+        if not had_ctx:
+            clear_tenant_context(db_session)
         return definition
 
     return _create
@@ -237,7 +307,12 @@ def property_definition_factory(
 def provenance_factory(db_session: Session) -> Callable[..., dict[str, Any]]:
     """Create a minimal document -> extraction -> evidence provenance chain."""
 
-    def _create(*, organisation_id: str | uuid.UUID, user_id: str | uuid.UUID) -> dict[str, Any]:
+    def _create(
+        *, organisation_id: str | uuid.UUID, user_id: str | uuid.UUID
+    ) -> dict[str, Any]:
+        from app.db.tenant import set_tenant_context
+
+        set_tenant_context(db_session, organisation_id)
         doc_id = uuid.uuid4()
         result_id = uuid.uuid4()
         version_id = uuid.uuid4()
@@ -334,9 +409,11 @@ def set_user_role(db_session: Session) -> Callable[..., Any]:
 @pytest.fixture
 def organisation_id(db_session: Session) -> uuid.UUID:
     """Create and return a real organisation id for knowledge-graph tests."""
+    from app.db.tenant import set_tenant_context
     from app.models.organisation import Organisation
 
     org_id = uuid.uuid4()
+    set_tenant_context(db_session, org_id)
     db_session.add(
         Organisation(
             id=org_id,

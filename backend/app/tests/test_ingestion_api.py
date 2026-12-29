@@ -5,6 +5,7 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.db.tenant import set_tenant_context
 from app.models.user import User, UserRole
 from app.modules.ingestion.models.document import (
     DocumentStatus,
@@ -461,6 +462,9 @@ def test_failed_job_records_error_without_stack_traces(
     )
     foreign_document_id = foreign.json()["document_id"]
 
+    # The shared session currently carries the other organisation's tenant
+    # context from the last API request; switch back to the job's tenant.
+    set_tenant_context(db_session, account["user"]["organisation_id"])
     job = db_session.get(IngestionJob, job_id)
     job.document_id = foreign_document_id
     db_session.commit()

@@ -12,10 +12,10 @@ interface AlertProps {
 }
 
 const VARIANT_CLASSES: Record<AlertVariant, string> = {
-  error: 'border-circuit-danger/35 bg-circuit-danger/[0.08] text-red-200',
-  success: 'border-circuit-emerald/35 bg-circuit-emerald/[0.08] text-emerald-100',
-  info: 'border-circuit-cyan/25 bg-circuit-cyan/[0.06] text-cyan-50',
-  warning: 'border-circuit-amber/35 bg-circuit-amber/[0.08] text-amber-100',
+  error: 'border-circuit-error/40 bg-circuit-error/10 text-circuit-error',
+  success: 'border-circuit-success/40 bg-circuit-success/10 text-circuit-accent',
+  info: 'border-circuit-info/40 bg-circuit-info/10 text-circuit-text',
+  warning: 'border-circuit-warning/40 bg-circuit-warning/10 text-circuit-ink',
 };
 
 const ICONS: Record<AlertVariant, typeof AlertCircle> = {
@@ -30,7 +30,11 @@ export function Alert({ variant = 'info', title, children, className }: AlertPro
   return (
     <div
       role={variant === 'error' ? 'alert' : 'status'}
-      className={cn('flex gap-3 rounded-lg border px-4 py-3 text-sm leading-relaxed', VARIANT_CLASSES[variant], className)}
+      className={cn(
+        'flex gap-3 rounded-lg border px-4 py-3 text-sm leading-relaxed',
+        VARIANT_CLASSES[variant],
+        className,
+      )}
     >
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
       <div className="min-w-0">

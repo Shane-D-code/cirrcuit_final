@@ -3,15 +3,31 @@ import { cn } from '@/utils/cn';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
+  className?: string;
+  variant?: 'default' | 'sage' | 'pink' | 'cyan' | 'ivory';
 }
 
-export function Card({ className, children, ...props }: CardProps) {
+export function Card({ 
+  children, 
+  className, 
+  variant = 'default',
+  ...props 
+}: CardProps) {
+  const variantClasses = {
+    default: 'bg-circuit-surface border-circuit-border',
+    sage: 'feature-card-sage',
+    pink: 'feature-card-pink',
+    cyan: 'feature-card-cyan',
+    ivory: 'feature-card-ivory',
+  };
+
   return (
-    <div
+    <div 
       className={cn(
-        'rounded-xl border border-circuit-border bg-circuit-surface/85 shadow-panel backdrop-blur-sm',
-        className,
-      )}
+        'rounded-lg border',
+        variantClasses[variant],
+        className
+      )} 
       {...props}
     >
       {children}

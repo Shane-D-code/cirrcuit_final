@@ -2,11 +2,13 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import ConflictError, ForbiddenError, UnauthorizedError
+from app.db.tenant import set_tenant_context
 from app.core.security import (
     create_access_token,
     generate_refresh_token,
@@ -16,9 +18,11 @@ from app.core.security import (
     slugify,
     verify_password,
 )
+from app.models.membership import MembershipStatus, OrganisationMembership
 from app.models.organisation import Organisation
 from app.models.refresh_token import RefreshToken
 from app.models.user import User, UserRole
+from app.repositories.membership_repository import OrganisationMembershipRepository
 from app.repositories.organisation_repository import OrganisationRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
 from app.repositories.user_repository import UserRepository
@@ -40,21 +44,38 @@ class AuthService:
         self._users = UserRepository(session)
         self._organisations = OrganisationRepository(session)
         self._refresh_tokens = RefreshTokenRepository(session)
+        self._memberships = OrganisationMembershipRepository(session)
 
     def register(self, payload: RegisterRequest) -> User:
         email = payload.email.lower()
-        if self._users.email_exists(email):
+        email_exists = self._session.execute(
+            text("SELECT circuit_auth_email_exists(:email)"),
+            {"email": email},
+        ).scalar_one()
+        if email_exists:
             raise ConflictError(
                 "email_already_registered",
                 "An account with this email address already exists.",
             )
 
         base_slug = slugify(payload.organisation_name)
+        slug = base_slug
+        suffix = 1
+        while self._session.execute(
+            text("SELECT circuit_auth_slug_exists(:slug)"),
+            {"slug": slug},
+        ).scalar_one():
+            suffix += 1
+            slug = f"{base_slug}-{suffix}"
+
+        org_id = uuid.uuid4()
+        set_tenant_context(self._session, org_id)
         try:
             organisation = self._organisations.add(
                 Organisation(
+                    id=org_id,
                     name=payload.organisation_name,
-                    slug=self._organisations.generate_unique_slug(base_slug),
+                    slug=slug,
                 )
             )
             user = self._users.add(
@@ -66,6 +87,17 @@ class AuthService:
                     role=UserRole.ADMIN,
                     is_active=True,
                     is_verified=False,
+                )
+            )
+            # Create the primary ACTIVE membership for the user's organisation.
+            self._memberships.add(
+                OrganisationMembership(
+                    user_id=user.id,
+                    organisation_id=organisation.id,
+                    status=MembershipStatus.ACTIVE,
+                    role=UserRole.ADMIN.value,
+                    invited_by_user_id=user.id,
+                    accepted_at=datetime.now(UTC),
                 )
             )
             record_audit_event(
@@ -89,7 +121,18 @@ class AuthService:
         return user
 
     def login(self, payload: LoginRequest) -> AuthResult:
-        user = self._users.get_by_email(payload.email.lower())
+        email = payload.email.lower()
+        lookup = self._session.execute(
+            text(
+                "SELECT user_id, organisation_id FROM circuit_auth_lookup_user_by_email(:email)"
+            ),
+            {"email": email},
+        ).first()
+        if lookup is None:
+            raise UnauthorizedError("invalid_credentials", "Invalid email or password.")
+
+        set_tenant_context(self._session, lookup.organisation_id)
+        user = self._users.get_by_email(email)
         if (
             user is None
             or not user.is_active
@@ -146,9 +189,20 @@ class AuthService:
             )
 
         now = datetime.now(UTC)
-        token = self._refresh_tokens.get_by_hash_for_update(
-            hash_refresh_token(raw_refresh_token)
-        )
+        token_hash = hash_refresh_token(raw_refresh_token)
+        lookup = self._session.execute(
+            text(
+                "SELECT token_id, user_id, organisation_id FROM circuit_auth_lookup_refresh_token(:token_hash)"
+            ),
+            {"token_hash": token_hash},
+        ).first()
+        if lookup is None:
+            raise UnauthorizedError(
+                "invalid_refresh_token",
+                "Refresh token is missing or invalid. Please sign in again.",
+            )
+        set_tenant_context(self._session, lookup.organisation_id)
+        token = self._refresh_tokens.get_by_hash_for_update(token_hash)
         if token is None:
             raise UnauthorizedError(
                 "invalid_refresh_token",
@@ -226,9 +280,17 @@ class AuthService:
         if not raw_refresh_token:
             return
 
-        token = self._refresh_tokens.get_by_hash_for_update(
-            hash_refresh_token(raw_refresh_token)
-        )
+        token_hash = hash_refresh_token(raw_refresh_token)
+        lookup = self._session.execute(
+            text(
+                "SELECT token_id, user_id, organisation_id FROM circuit_auth_lookup_refresh_token(:token_hash)"
+            ),
+            {"token_hash": token_hash},
+        ).first()
+        if lookup is None:
+            return
+        set_tenant_context(self._session, lookup.organisation_id)
+        token = self._refresh_tokens.get_by_hash_for_update(token_hash)
         if token is None or token.revoked_at is not None:
             return
 

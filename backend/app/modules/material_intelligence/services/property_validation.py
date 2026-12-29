@@ -111,10 +111,15 @@ def validate_property_observation(
         if numeric is None and normalised is None:
             incomplete = True
             messages.append("Numeric value is missing.")
-        for label, value in (("numeric_value", numeric), ("normalised_value", normalised)):
+        for label, value in (
+            ("numeric_value", numeric),
+            ("normalised_value", normalised),
+        ):
             if value is not None and not math.isfinite(float(value)):
                 invalid = True
-                messages.append(f"{label} must be a finite number (not NaN or infinite).")
+                messages.append(
+                    f"{label} must be a finite number (not NaN or infinite)."
+                )
     elif data_type == "TEXT":
         if text_value is None or not str(text_value).strip():
             incomplete = True
@@ -128,19 +133,21 @@ def validate_property_observation(
             messages.append("Boolean value is missing.")
         if numeric is not None or text_value is not None:
             invalid = True
-            messages.append("Conflicting non-boolean values supplied for a BOOLEAN property.")
+            messages.append(
+                "Conflicting non-boolean values supplied for a BOOLEAN property."
+            )
     else:
         review = True
         warnings.append(f"Unknown property data type '{data_type}'; requires review.")
 
-    canonical_unit = attr(observation, "canonical_unit") or attr(observation, "raw_unit")
+    canonical_unit = attr(observation, "canonical_unit") or attr(
+        observation, "raw_unit"
+    )
     raw_unit = attr(observation, "raw_unit")
     def_canonical_unit = attr(definition, "canonical_unit")
     valid_units = attr(definition, "valid_measurement_units") or []
     property_name = (
-        attr(observation, "property_name")
-        or attr(definition, "preferred_name")
-        or ""
+        attr(observation, "property_name") or attr(definition, "preferred_name") or ""
     )
 
     dimension_compatibility: str | None = None
@@ -222,12 +229,15 @@ def validate_property_observation(
     # Property applicability against the material concept type where available.
     applicable_types = attr(definition, "applicable_material_types") or []
     material_type = attr(observation, "material_type")
-    if applicable_types and material_type:
-        if str(material_type) not in {str(t) for t in applicable_types}:
-            review = True
-            warnings.append(
-                f"Material type '{material_type}' is not listed as applicable; requires review."
-            )
+    if (
+        applicable_types
+        and material_type
+        and str(material_type) not in {str(t) for t in applicable_types}
+    ):
+        review = True
+        warnings.append(
+            f"Material type '{material_type}' is not listed as applicable; requires review."
+        )
 
     # Reported measurement method compared with definition's expected method.
     expected_method = attr(definition, "measurement_method")

@@ -2,12 +2,18 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, text
+from sqlalchemy import DateTime, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, UUIDPrimaryKeyMixin
+
+if TYPE_CHECKING:
+    from app.models.material_alias import MaterialAlias
+    from app.models.material_profile import MaterialProfile
+    from app.models.material_property_observation import MaterialPropertyObservation
 
 
 class MaterialConcept(Base, UUIDPrimaryKeyMixin):
@@ -40,6 +46,9 @@ class MaterialConcept(Base, UUIDPrimaryKeyMixin):
     lifecycle_status: Mapped[str] = mapped_column(
         String(64), nullable=False, server_default=text("'ACTIVE'")
     )
+    organisation_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), nullable=True, index=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -52,9 +61,13 @@ class MaterialConcept(Base, UUIDPrimaryKeyMixin):
     )
 
     # Relationships
-    profiles: Mapped[list["MaterialProfile"]] = relationship(
+    profiles: Mapped[list[MaterialProfile]] = relationship(
         back_populates="material_concept",
     )
-    observations: Mapped[list["MaterialPropertyObservation"]] = relationship(
+    observations: Mapped[list[MaterialPropertyObservation]] = relationship(
         back_populates="material_concept",
+    )
+    aliases: Mapped[list[MaterialAlias]] = relationship(
+        back_populates="material_concept",
+        cascade="all, delete-orphan",
     )

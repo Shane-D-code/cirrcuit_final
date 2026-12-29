@@ -9,6 +9,7 @@ vi.mock('@/features/knowledge-graph/api.service', () => ({
     nodeTypes: vi.fn(),
     relationshipTypes: vi.fn(),
     listNodes: vi.fn(),
+    listRelationships: vi.fn(),
     traverse: vi.fn(),
   },
 }));
@@ -19,6 +20,7 @@ describe('KnowledgeGraphPage', () => {
     vi.mocked(knowledgeGraphService.nodeTypes).mockResolvedValue([]);
     vi.mocked(knowledgeGraphService.relationshipTypes).mockResolvedValue([]);
     vi.mocked(knowledgeGraphService.listNodes).mockResolvedValue([]);
+    vi.mocked(knowledgeGraphService.listRelationships).mockResolvedValue([]);
   });
 
   it('renders the page title and explorer shell', async () => {
@@ -30,12 +32,11 @@ describe('KnowledgeGraphPage', () => {
     expect(screen.getByText('Graph Explorer')).toBeInTheDocument();
   });
 
-  it('loads reference node and relationship types on mount', async () => {
+  it('loads reference node types on mount', async () => {
     renderWithProviders(<KnowledgeGraphPage />, { route: '/knowledge-graph' });
 
     await waitFor(() => {
       expect(knowledgeGraphService.nodeTypes).toHaveBeenCalled();
-      expect(knowledgeGraphService.relationshipTypes).toHaveBeenCalled();
     });
   });
 

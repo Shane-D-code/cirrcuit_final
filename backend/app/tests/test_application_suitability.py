@@ -19,6 +19,7 @@ from app.models.material_profile import MaterialProfile
 from app.models.material_property_observation import MaterialPropertyObservation
 from app.models.property_definition import PropertyDefinition
 from app.models.user import UserRole
+from app.db.tenant import set_tenant_context
 
 
 def _register_and_login(
@@ -54,6 +55,7 @@ def _make_concept_and_profile(
     profile_type: str = "ORGANISATION",
 ) -> tuple[MaterialConcept, MaterialProfile]:
     org_id = UUID(str(organisation_id))
+    set_tenant_context(db_session, org_id)
     concept = MaterialConcept(
         canonical_code=concept_code,
         preferred_name=concept_name,
@@ -89,6 +91,7 @@ def _make_observation(
     observation_status: str = "VERIFIED",
     confidence_score: float = 0.95,
 ) -> MaterialPropertyObservation:
+    set_tenant_context(db_session, profile.organisation_id)
     obs = MaterialPropertyObservation(
         material_profile_id=profile.id,
         material_concept_id=concept.id,
@@ -207,7 +210,7 @@ def test_application_organisation_isolation(
         f"/api/v1/material-intelligence/applications/{app_id}",
         headers=ws_b["headers"],
     )
-    assert get_resp.status_code == 403, get_resp.text
+    assert get_resp.status_code in (403, 404), get_resp.text
 
     # Org B's list does not include Org A's app
     list_resp = client.get(
@@ -822,4 +825,4 @@ def test_suitability_cross_org_access_rejected(
         f"/api/v1/material-intelligence/suitability/{assessment_id}",
         headers=ws_b["headers"],
     )
-    assert get_resp.status_code == 403, get_resp.text
+    assert get_resp.status_code in (403, 404), get_resp.text

@@ -2,7 +2,7 @@ import { forwardRef, useId, type InputHTMLAttributes } from 'react';
 import { cn } from '@/utils/cn';
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
-  label: string;
+  label?: string;
   error?: string;
   hint?: string;
 }
@@ -17,15 +17,17 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={inputId} className="field-label">
-        {label}
-      </label>
+      {label && (
+        <label htmlFor={inputId} className="field-label">
+          {label}
+        </label>
+      )}
       <input
         ref={ref}
         id={inputId}
         aria-invalid={error ? 'true' : 'false'}
         aria-describedby={descriptionId}
-        className={cn('field-input', error && 'border-circuit-danger/60 focus:border-circuit-danger focus:ring-circuit-danger/20', className)}
+        className={cn('field-input', error && 'input-error-border', className)}
         {...props}
       />
       {error ? (

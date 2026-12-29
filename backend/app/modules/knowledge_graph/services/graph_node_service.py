@@ -120,9 +120,17 @@ class GraphNodeService:
             actor_user_id=actor_user_id,
         )
 
-    def get_node(self, node_id: UUID) -> GraphNode:
+    def get_node(self, node_id: UUID, organisation_id: UUID | None = None) -> GraphNode:
         node = self._nodes.get_by_id(node_id)
         if node is None:
+            raise NotFoundError("graph_node_not_found", "Graph node not found.")
+        # Organisation-scoped nodes are visible only to their owning org.
+        # Global reference nodes (organisation_id is None) are visible to all.
+        if (
+            node.organisation_id is not None
+            and organisation_id is not None
+            and node.organisation_id != organisation_id
+        ):
             raise NotFoundError("graph_node_not_found", "Graph node not found.")
         return node
 

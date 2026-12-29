@@ -1,109 +1,150 @@
-import { ShieldCheck, X } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
-import { NAV_SECTIONS } from '@/app/navigation';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { NAV_SECTIONS, getSectionKey } from '@/app/navigation';
+import { CircuitLogo } from '@/components/layout/AppShell';
 import { useUiStore } from '@/stores/uiStore';
+import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/utils/cn';
+import { formatRole } from '@/utils/format';
 
 export function Sidebar() {
+  const location = useLocation();
   const sidebarOpen = useUiStore((state) => state.sidebarOpen);
+  const sidebarCollapsed = useUiStore((state) => state.sidebarCollapsed);
   const closeSidebar = useUiStore((state) => state.closeSidebar);
+  const toggleSidebarCollapsed = useUiStore((state) => state.toggleSidebarCollapsed);
+  const activeSection = getSectionKey(location.pathname);
+  const user = useAuthStore((state) => state.user);
+
+  const visibleSections = NAV_SECTIONS.filter((section) => {
+    if (!section.allowedRoles || !user) return true;
+    return section.allowedRoles.includes(user.role);
+  });
 
   return (
     <aside
       id="app-sidebar"
-      aria-label="Sidebar navigation"
+      aria-label="Primary navigation"
       className={cn(
-        'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-circuit-border bg-gradient-to-b from-[#0a1d15] via-[#07130e] to-[#050c09] shadow-2xl transition-transform duration-200 ease-out lg:translate-x-0',
+        'fixed inset-y-0 left-0 z-40 flex flex-col border-r border-circuit-border bg-circuit-surface text-circuit-text transition-all duration-200 ease-out lg:translate-x-0',
+        sidebarCollapsed ? 'lg:w-[72px]' : 'w-64',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full',
       )}
     >
-      <div className="flex h-16 items-center justify-between border-b border-circuit-border/80 px-4">
+      <div className="flex h-[64px] items-center justify-between border-b border-circuit-border px-4">
         <NavLink
-          to="/"
+          to="/overview"
           onClick={closeSidebar}
-          className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/40"
+          className="flex items-center gap-2.5 rounded-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-accent"
           aria-label="CIRCUIT overview"
         >
-          <img src="/logo.svg" alt="CIRCUIT" className="h-10 w-auto" />
+          <CircuitLogo className="h-6 w-6 shrink-0 text-circuit-accent" />
+          {!sidebarCollapsed ? (
+            <span className="font-display text-xl uppercase tracking-[0.1em] text-circuit-text leading-none">
+              CIRCUIT
+            </span>
+          ) : null}
         </NavLink>
+
+        <button
+          type="button"
+          onClick={toggleSidebarCollapsed}
+          className="hidden lg:flex h-7 w-7 items-center justify-center rounded-pill border border-circuit-border/60 text-circuit-accent hover:bg-circuit-bg hover:text-circuit-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-accent"
+          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {sidebarCollapsed ? (
+            <ChevronRight className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
+
         <button
           type="button"
           onClick={closeSidebar}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-circuit-muted transition-colors hover:bg-white/[0.05] hover:text-circuit-text lg:hidden"
+          className="flex h-8 w-8 items-center justify-center rounded-pill text-circuit-accent hover:bg-circuit-bg hover:text-circuit-primary lg:hidden"
           aria-label="Close navigation"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="px-4 pb-2 pt-5">
-        <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-circuit-faint">
-          Symbiosis OS
-        </p>
-      </div>
+      {!sidebarCollapsed ? (
+        <div className="px-4 pb-2 pt-5">
+          <p className="font-mono text-[10px] font-medium uppercase tracking-[0.2em] text-circuit-secondary/70">
+            Workspaces
+          </p>
+        </div>
+      ) : (
+        <div className="pt-4" />
+      )}
 
-      <nav aria-label="Primary navigation" className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
-        {NAV_SECTIONS.map((section) => (
-          <div key={section.label}>
-            <p className="px-3 pb-2 font-mono text-[10px] font-medium uppercase tracking-[0.18em] text-circuit-faint/80">
-              {section.label}
-            </p>
-            <ul className="space-y-1">
-              {section.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={`${section.label}::${item.label}`}>
-                    <NavLink
-                      to={item.to}
-                      end={item.to === '/'}
-                      onClick={closeSidebar}
-                      title={item.description}
-                      className={({ isActive }) =>
-                        cn(
-                          'group relative flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-emerald/40',
-                          isActive
-                            ? 'border-circuit-emerald/25 bg-circuit-emerald/[0.09] font-medium text-circuit-text shadow-[inset_2px_0_0_0_#a3e635]'
-                            : 'border-transparent text-circuit-muted hover:bg-white/[0.035] hover:text-circuit-text',
-                        )
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          <Icon
-                            className={cn(
-                              'h-[18px] w-[18px] shrink-0 transition-colors',
-                              isActive
-                                ? 'text-circuit-lime'
-                                : 'text-circuit-faint group-hover:text-circuit-emerald',
-                            )}
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">{item.label}</span>
-                          {isActive ? (
-                            <span className="ml-auto h-1.5 w-1.5 rounded-full bg-circuit-lime" aria-hidden="true" />
-                          ) : null}
-                        </>
-                      )}
-                    </NavLink>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+      <nav aria-label="Workspaces" className="flex-1 space-y-1 overflow-y-auto px-2.5 pb-6">
+        {visibleSections.map((section) => {
+          const isActive = activeSection === section.key;
+          return (
+            <NavLink
+              key={section.key}
+              to={section.route}
+              end={section.route === '/overview'}
+              onClick={closeSidebar}
+              title={sidebarCollapsed ? section.label : section.items[0]?.description}
+              className={cn(
+                'group relative flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-circuit-accent',
+                isActive
+                  ? 'border-circuit-accent/60 bg-circuit-accent/10 font-medium text-circuit-accent'
+                  : 'border-transparent text-circuit-text/70 hover:bg-circuit-bg hover:text-circuit-primary',
+                sidebarCollapsed && 'justify-center px-2',
+              )}
+            >
+              {isActive ? (
+                <span
+                  className="absolute left-0 top-1 bottom-1 w-[2px] bg-circuit-accent"
+                  aria-hidden="true"
+                />
+              ) : null}
+              <section.icon
+                className={cn(
+                  'h-[18px] w-[18px] shrink-0 transition-colors',
+                  isActive
+                    ? 'text-circuit-accent'
+                    : 'text-circuit-secondary/60 group-hover:text-circuit-primary',
+                )}
+                aria-hidden="true"
+              />
+              {!sidebarCollapsed ? (
+                <span className="truncate leading-none">{section.label}</span>
+              ) : null}
+            </NavLink>
+          );
+        })}
       </nav>
 
-      <div className="border-t border-circuit-border/80 px-4 py-4">
-        <div className="flex items-start gap-2.5 rounded-lg border border-circuit-border/70 bg-circuit-void/30 px-3 py-2.5">
-          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-circuit-emerald" aria-hidden="true" />
-          <div>
-            <p className="text-xs font-medium text-circuit-text">Foundation build</p>
-            <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-circuit-faint">
-              Batch 01 · v0.1.0
-            </p>
+      {user ? (
+        <div className="border-t border-circuit-border px-3 py-3">
+          <div
+            className={cn(
+              'flex items-center gap-2.5 rounded-pill border border-circuit-border bg-circuit-surface/50 px-2.5 py-2',
+              sidebarCollapsed && 'justify-center px-1.5',
+            )}
+          >
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-pill bg-circuit-accent font-mono text-[11px] font-semibold text-circuit-surface">
+              {user.full_name.charAt(0).toUpperCase()}
+            </span>
+            {!sidebarCollapsed ? (
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-circuit-text leading-tight">
+                  {user.full_name}
+                </p>
+                <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.16em] text-circuit-secondary">
+                  {formatRole(user.role)}
+                </p>
+              </div>
+            ) : null}
           </div>
         </div>
-      </div>
+      ) : null}
     </aside>
   );
 }

@@ -7,7 +7,6 @@ from urllib.parse import quote
 
 from fastapi import (
     APIRouter,
-    BackgroundTasks,
     Depends,
     File,
     Form,
@@ -37,6 +36,7 @@ from app.modules.ingestion.schemas.document import (
     DocumentUploadResponse,
     IngestionDocumentList,
     IngestionDocumentRead,
+    IngestionDocumentUpdate,
 )
 from app.modules.ingestion.schemas.event import ProcessingEventRead
 from app.modules.ingestion.schemas.evidence import EvidenceRecordRead
@@ -65,7 +65,7 @@ from app.modules.ingestion.services import (
     IngestionOrchestrator,
     IngestionService,
 )
-from app.modules.ingestion.workers.scheduler import BackgroundJobScheduler
+from app.services.job_queue_service import JobQueueService
 
 router = APIRouter(prefix="/ingestion", tags=["ingestion"])
 
@@ -94,7 +94,6 @@ def _content_disposition(filename: str) -> str:
     summary="Upload an industrial document (PDF, DOCX, XLSX or CSV)",
 )
 def upload_document(
-    background_tasks: BackgroundTasks,
     actor: UploadUser,
     session: DbSession,
     file: UploadFile = File(...),  # noqa: B008 - FastAPI requires the default factory
@@ -110,7 +109,20 @@ def upload_document(
         description=description,
         source_reference=source_reference,
     )
-    BackgroundJobScheduler().schedule(background_tasks, result.job.id)
+    # Enqueue a durable background job via the Redis-backed job queue
+    # (Module A). PostgreSQL is the source of truth; the worker process
+    # claims and executes it independently of this request.
+    job_queue = JobQueueService(session)
+    job_queue.enqueue(
+        queue_name="ingestion",
+        job_type="ingestion",
+        payload={"job_id": str(result.job.id), "idempotency_key": str(result.job.id)},
+        organisation_id=actor.organisation_id,
+    )
+    # The queued job row and Redis dispatch must be committed before the
+    # request session closes; otherwise the durable job row is rolled back
+    # while the Redis id is orphaned.
+    session.commit()
     document = result.document
     return DocumentUploadResponse(
         document_id=document.id,
@@ -233,6 +245,20 @@ def delete_document(
 ) -> Response:
     IngestionService(session).delete_document(actor, document_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.patch(
+    "/documents/{document_id}",
+    response_model=IngestionDocumentRead,
+    summary="Update document metadata (category, description, source reference)",
+)
+def update_document_metadata(
+    document_id: uuid.UUID,
+    actor: UploadUser,
+    session: DbSession,
+    update_data: IngestionDocumentUpdate,
+) -> IngestionDocumentRead:
+    return IngestionService(session).update_document(actor, document_id, update_data)
 
 
 @router.get(
@@ -478,12 +504,17 @@ def get_document_stages(
     session: DbSession,
 ) -> JobStageList:
     service = IngestionOrchestrator(session)
-    job = service._jobs.get_for_organisation(actor.organisation_id, document_id)
-    if job is None:
+    jobs, _ = service._jobs.list_for_organisation(
+        organisation_id=actor.organisation_id,
+        document_id=document_id,
+        page=1,
+        page_size=1,
+    )
+    if not jobs:
         raise NotFoundError("job_not_found", "Job not found.")
     stages = (
         service._session.query(JobStage)
-        .filter(JobStage.job_id == job.id)
+        .filter(JobStage.job_id == jobs[0].id)
         .order_by(JobStage.created_at)
         .all()
     )

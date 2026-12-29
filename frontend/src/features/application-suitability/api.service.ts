@@ -4,10 +4,15 @@ import type {
   ApplicationRequirementAssessment,
   ApplicationRequirementCreateInput,
   ApplicationRequirementUpdateInput,
+  ApplicationRequirementVersion,
+  ApplicationRequirementVersionListResponse,
+  RequirementVersionCreateRequest,
   IndustrialApplication,
   IndustrialApplicationCreateInput,
   IndustrialApplicationUpdateInput,
   MaterialApplicationSuitability,
+  MultiApplicationComparisonRequest,
+  MultiApplicationComparisonResponse,
   SuitabilityAssessmentRequest,
   SuitabilityAssessmentResponse,
   SuitabilityAssessmentUpdateInput,
@@ -165,6 +170,53 @@ export const applicationSuitabilityService = {
   ): Promise<ApplicationRequirementAssessment[]> {
     const response = await apiClient.get<ApplicationRequirementAssessment[]>(
       `${BASE}/suitability/${assessmentId}/requirements`,
+    );
+    return response.data;
+  },
+
+  // ── Multi-application comparison ─────────────────────────────────────
+
+  async compareMultiApplication(
+    payload: MultiApplicationComparisonRequest,
+  ): Promise<MultiApplicationComparisonResponse> {
+    const response = await apiClient.post<MultiApplicationComparisonResponse>(
+      `${BASE}/suitability/compare-multi`,
+      payload,
+    );
+    return response.data;
+  },
+
+  // ── Requirement Versions ──────────────────────────────────────────
+
+  async listRequirementVersions(
+    applicationId: string,
+    requirementId: string,
+  ): Promise<ApplicationRequirementVersionListResponse> {
+    const response = await apiClient.get<ApplicationRequirementVersionListResponse>(
+      `${BASE}/applications/${applicationId}/requirements/${requirementId}/versions`,
+    );
+    return response.data;
+  },
+
+  async getRequirementVersion(
+    applicationId: string,
+    requirementId: string,
+    versionId: string,
+  ): Promise<ApplicationRequirementVersion> {
+    const response = await apiClient.get<ApplicationRequirementVersion>(
+      `${BASE}/applications/${applicationId}/requirements/${requirementId}/versions/${versionId}`,
+    );
+    return response.data;
+  },
+
+  async createRequirementVersion(
+    applicationId: string,
+    requirementId: string,
+    payload: RequirementVersionCreateRequest,
+  ): Promise<ApplicationRequirementVersion> {
+    const response = await apiClient.post<ApplicationRequirementVersion>(
+      `${BASE}/applications/${applicationId}/requirements/${requirementId}/versions`,
+      payload,
     );
     return response.data;
   },

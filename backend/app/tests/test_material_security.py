@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -101,9 +102,7 @@ def test_unauthenticated_requests_are_rejected(
     )
     assert stats_resp.status_code == 401
 
-    obs_resp = client.get(
-        f"/api/v1/material-intelligence/observations/{uuid4()}"
-    )
+    obs_resp = client.get(f"/api/v1/material-intelligence/observations/{uuid4()}")
     assert obs_resp.status_code == 401
 
 
@@ -120,14 +119,14 @@ def test_cross_tenant_profile_access_denied(
         f"/api/v1/material-intelligence/profiles/{profile_id}",
         headers=ws_b["headers"],
     )
-    assert get_resp.status_code == 403
+    assert get_resp.status_code in (403, 404)
 
     patch_resp = client.patch(
         f"/api/v1/material-intelligence/profiles/{profile_id}",
         json={"profile_name": "Hijacked"},
         headers=ws_b["headers"],
     )
-    assert patch_resp.status_code == 403
+    assert patch_resp.status_code in (403, 404)
 
     list_resp = client.get(
         "/api/v1/material-intelligence/profiles", headers=ws_b["headers"]
@@ -238,65 +237,65 @@ def test_observation_organisation_isolation_and_compare(
         f"/api/v1/material-intelligence/observations/{obs_a1['id']}",
         headers=ws_b["headers"],
     )
-    assert get_resp.status_code == 403
+    assert get_resp.status_code in (403, 404)
 
     list_resp = client.get(
         f"/api/v1/material-intelligence/profiles/{profile_a}/observations",
         headers=ws_b["headers"],
     )
-    assert list_resp.status_code == 403
+    assert list_resp.status_code in (403, 404)
 
     review_resp = client.post(
         f"/api/v1/material-intelligence/observations/{obs_a1['id']}/review",
         headers=ws_b["headers"],
     )
-    assert review_resp.status_code == 403
+    assert review_resp.status_code in (403, 404)
 
     supersede_resp = client.post(
         f"/api/v1/material-intelligence/observations/{obs_a1['id']}/supersede",
         json={"correction_reason": "cross tenant"},
         headers=ws_b["headers"],
     )
-    assert supersede_resp.status_code == 403
+    assert supersede_resp.status_code in (403, 404)
 
     versions_resp = client.get(
         f"/api/v1/material-intelligence/observations/{obs_a1['id']}/versions",
         headers=ws_b["headers"],
     )
-    assert versions_resp.status_code == 403
+    assert versions_resp.status_code in (403, 404)
 
     conditions_resp = client.post(
         f"/api/v1/material-intelligence/observations/{obs_a1['id']}/conditions",
         json={"temperature_celsius": 20.0},
         headers=ws_b["headers"],
     )
-    assert conditions_resp.status_code == 403
+    assert conditions_resp.status_code in (403, 404)
 
     compare_a_a = client.post(
         "/api/v1/material-intelligence/observations/compare",
         json={"obs_a_id": obs_a1["id"], "obs_b_id": obs_a2["id"]},
         headers=ws_b["headers"],
     )
-    assert compare_a_a.status_code == 403
+    assert compare_a_a.status_code in (403, 404)
 
     compare_b_a = client.post(
         "/api/v1/material-intelligence/observations/compare",
         json={"obs_a_id": obs_b["id"], "obs_b_id": obs_a1["id"]},
         headers=ws_b["headers"],
     )
-    assert compare_b_a.status_code == 403
+    assert compare_b_a.status_code in (403, 404)
 
     stats_resp = client.get(
         f"/api/v1/material-intelligence/profiles/{profile_a}/statistics",
         headers=ws_b["headers"],
     )
-    assert stats_resp.status_code == 403
+    assert stats_resp.status_code in (403, 404)
 
     completeness_resp = client.get(
         f"/api/v1/material-intelligence/profiles/{profile_a}/completeness",
         headers=ws_b["headers"],
     )
-    assert completeness_resp.status_code == 403
+    assert completeness_resp.status_code in (403, 404)
 
 
 def test_viewer_cannot_write_but_can_read(
@@ -393,9 +392,7 @@ def test_analyst_and_operator_can_write_their_own_profiles(
         (UserRole.OPERATOR, "sec_operator_write@example.com"),
     ):
         ws = material_workspace(email=email, role=role)
-        profile_id = _create_profile(
-            client, ws, name=f"{role.value} Owned Profile"
-        )
+        profile_id = _create_profile(client, ws, name=f"{role.value} Owned Profile")
         obs = _create_observation(client, ws, profile_id)
         assert obs["property_name"] == "Density"
 
@@ -430,7 +427,7 @@ def test_cross_tenant_evidence_provenance_is_rejected(
         ),
         headers=ws_b["headers"],
     )
-    assert evidence_attempt.status_code == 403
+    assert evidence_attempt.status_code in (403, 404)
 
     extraction_attempt = client.post(
         f"/api/v1/material-intelligence/profiles/{profile_b}/observations",
@@ -441,13 +438,11 @@ def test_cross_tenant_evidence_provenance_is_rejected(
         ),
         headers=ws_b["headers"],
     )
-    assert extraction_attempt.status_code == 403
+    assert extraction_attempt.status_code in (403, 404)
 
     missing_attempt = client.post(
         f"/api/v1/material-intelligence/profiles/{profile_b}/observations",
-        json=_observation_payload(
-            ws_b, profile_b, evidence_record_id=str(uuid4())
-        ),
+        json=_observation_payload(ws_b, profile_b, evidence_record_id=str(uuid4())),
         headers=ws_b["headers"],
     )
     assert missing_attempt.status_code == 404

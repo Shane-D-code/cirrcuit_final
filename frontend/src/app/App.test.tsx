@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '@/app/App';
@@ -7,6 +7,12 @@ import { authService } from '@/services/auth.service';
 import { auditService } from '@/services/audit.service';
 import { healthService } from '@/services/health.service';
 import { organisationService } from '@/services/organisation.service';
+import { ingestionService } from '@/services/ingestion.service';
+import { knowledgeGraphService } from '@/features/knowledge-graph/api.service';
+import { materialIntelligenceService } from '@/features/material-intelligence/api.service';
+import { applicationSuitabilityService } from '@/features/application-suitability/api.service';
+import { standardsService } from '@/features/standards/api.service';
+import { reportsService } from '@/features/reports/api.service';
 import { useAuthStore } from '@/stores/authStore';
 import { useUiStore } from '@/stores/uiStore';
 import { TEST_ORGANISATION, TEST_SESSION, TEST_USER } from '@/test/fixtures';
@@ -39,6 +45,44 @@ vi.mock('@/services/organisation.service', () => ({
   organisationService: {
     getMyOrganisation: vi.fn(),
     updateMyOrganisation: vi.fn(),
+  },
+}));
+
+vi.mock('@/services/ingestion.service', () => ({
+  ingestionService: {
+    listDocuments: vi.fn(),
+    listJobs: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/knowledge-graph/api.service', () => ({
+  knowledgeGraphService: {
+    listFacilities: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/material-intelligence/api.service', () => ({
+  materialIntelligenceService: {
+    listProfiles: vi.fn(),
+    pendingReviewCount: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/application-suitability/api.service', () => ({
+  applicationSuitabilityService: {
+    listSuitabilityAssessments: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/standards/api.service', () => ({
+  standardsService: {
+    listStandards: vi.fn(),
+  },
+}));
+
+vi.mock('@/features/reports/api.service', () => ({
+  reportsService: {
+    listReports: vi.fn(),
   },
 }));
 
@@ -84,30 +128,63 @@ describe('CIRCUIT application', () => {
       },
     ]);
     vi.mocked(authService.logout).mockResolvedValue(undefined);
+    vi.mocked(ingestionService.listDocuments).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 50,
+      total_pages: 0,
+    });
+    vi.mocked(ingestionService.listJobs).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 5,
+      total_pages: 0,
+    });
+    vi.mocked(knowledgeGraphService.listFacilities).mockResolvedValue([]);
+    vi.mocked(materialIntelligenceService.listProfiles).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 50,
+      total_pages: 0,
+    });
+    vi.mocked(materialIntelligenceService.pendingReviewCount).mockResolvedValue({
+      pending_review_count: 0,
+    });
+    vi.mocked(applicationSuitabilityService.listSuitabilityAssessments).mockResolvedValue(
+      [],
+    );
+    vi.mocked(standardsService.listStandards).mockResolvedValue([]);
+    vi.mocked(reportsService.listReports).mockResolvedValue({
+      items: [],
+      total: 0,
+      page: 1,
+      page_size: 50,
+      total_pages: 0,
+    });
   });
 
   it('renders the application shell and an honest overview', async () => {
     render(<App />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
     expect(
-      await screen.findByRole('heading', { name: /Welcome back, Ada/i }),
+      await screen.findByRole('heading', { name: /Make industrial resources work smarter/i }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText(/You are working in Northwind Circular as administrator\./),
-    ).toBeInTheDocument();
-
-    expect(screen.getAllByText('No data yet')).toHaveLength(4);
-    expect(screen.getByText('Total resources')).toBeInTheDocument();
-    expect(screen.getByText('Registered facilities')).toBeInTheDocument();
-    expect(screen.getByText('Potential matches')).toBeInTheDocument();
-    expect(screen.getByText('Resource recovery')).toBeInTheDocument();
-    expect(
-      screen.getByText(/No scientific analysis, matching or simulation has occurred yet\./),
+      await screen.findByText(/INDUSTRIAL RESOURCE INTELLIGENCE/i),
     ).toBeInTheDocument();
 
-    expect(await screen.findByText('All checks passing')).toBeInTheDocument();
-    expect(screen.getByText('PostGIS 3.7.0')).toBeInTheDocument();
+    expect(screen.queryAllByText('No data yet')).toHaveLength(0);
+    // Primary navigation sections render in the application shell.
+    expect(screen.queryAllByText('Materials').length).toBeGreaterThan(0);
+    expect(screen.queryAllByText('Compliance').length).toBeGreaterThan(0);
+    expect(screen.getByText('Material profiles')).toBeInTheDocument();
+    expect(screen.queryAllByText('Assessments').length).toBeGreaterThan(0);
+    expect(screen.getByText('Published standards')).toBeInTheDocument();
+    expect(screen.queryAllByText('Reports').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0')).toHaveLength(7);
     expect(await screen.findByText('Signed in')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Open account menu for Ada Lovelace/i })).toBeInTheDocument();
   });
@@ -128,39 +205,40 @@ describe('CIRCUIT application', () => {
     renderWithProviders(<AppRoutes />, { route: '/' });
 
     expect(screen.getByText('Checking your session…')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Overview' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: /Make industrial resources work smarter/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('navigates between modules from the sidebar', async () => {
     const user = userEvent.setup();
     renderWithProviders(<AppRoutes />, { route: '/' });
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument();
-    const resourceLink = screen.getByRole('link', { name: 'Resource Discovery' });
-    await user.click(resourceLink);
+    expect(
+      await screen.findByRole('heading', { name: /Make industrial resources work smarter/i }),
+    ).toBeInTheDocument();
+    const sidebar = screen.getByRole('complementary', { name: 'Primary navigation' });
+    const materialsLink = within(sidebar).getByRole('link', { name: 'Materials' });
+    await user.click(materialsLink);
 
     await waitFor(() => {
       expect(
-        screen.getAllByRole('heading', { level: 1, name: 'Resource Discovery' }),
-      ).toHaveLength(2);
+        screen.getAllByRole('heading', { name: /Know your materials/i }),
+      ).toHaveLength(1);
     });
     expect(
-      screen.getByRole('button', { name: /Choose files/i }),
+      await screen.findByRole('button', { name: /Upload Your First Document/i }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText(/No documents yet/i),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Resource Discovery' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+      within(sidebar).getByRole('link', { name: 'Materials' }),
+    ).toHaveAttribute('aria-current', 'page');
   });
 
   it('clears authentication state on logout and returns to login', async () => {
     const user = userEvent.setup();
     renderWithProviders(<AppRoutes />, { route: '/' });
 
-    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    await screen.findByRole('heading', { name: /Make industrial resources work smarter/i });
     await user.click(screen.getByRole('button', { name: /Open account menu for Ada Lovelace/i }));
     await user.click(await screen.findByRole('menuitem', { name: /Sign out/i }));
 

@@ -1,4 +1,13 @@
-import { CloudUpload, FileUp, AlertCircle, CheckCircle2 } from 'lucide-react';
+import {
+  CloudUpload,
+  FileUp,
+  AlertCircle,
+  CheckCircle2,
+  FileText,
+  HardDrive,
+  Copy,
+  Lock,
+} from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import {
   DocumentUploadResponse,
@@ -13,13 +22,43 @@ import { getApiError } from '@/utils/apiError';
 import { formatBytes } from '@/utils/format';
 import { Button } from '@/components/ui/Button';
 import { Alert } from '@/components/ui/Alert';
-import { Card } from '@/components/ui/Card';
 
 interface DocumentUploadZoneProps {
   onDocumentUploaded: (response: DocumentUploadResponse) => void;
 }
 
 const MAX_FILES = 10;
+
+const FORMAT_SUMMARY = Object.keys(FORMAT_LABELS).join(', ');
+
+const SIZE_LIMIT_SUMMARY = (
+  Object.entries(MAX_FILE_SIZES) as Array<[string, number]>
+)
+  .map(([format, bytes]) => `${format} ${Math.round(bytes / (1024 * 1024))} MB`)
+  .join(' · ');
+
+const INFO_CARDS = [
+  {
+    icon: FileText,
+    title: 'Supported formats',
+    description: `${FORMAT_SUMMARY} files.`,
+  },
+  {
+    icon: HardDrive,
+    title: 'File size limits',
+    description: `${SIZE_LIMIT_SUMMARY}.`,
+  },
+  {
+    icon: Copy,
+    title: 'Duplicate detection',
+    description: 'Identical files are matched by checksum and never stored twice.',
+  },
+  {
+    icon: Lock,
+    title: 'Privacy',
+    description: 'Only your organisation can access its documents. Storage paths hide original file names.',
+  },
+];
 
 export function DocumentUploadZone({
   onDocumentUploaded,
@@ -85,91 +124,91 @@ export function DocumentUploadZone({
 
   const uploadFile = useCallback(
     async (file: File) => {
-    const format = formatForFile(file);
-    if (!format) {
-      setFiles((current) =>
-        current.map((item) =>
-          item.file === file
-            ? {
-                ...item,
-                status: 'failed',
-                progress: 0,
-                error: 'Unsupported file format. Upload a PDF, DOCX, XLSX or CSV file.',
-              }
-            : item
-        )
-      );
-      return;
-    }
+      const format = formatForFile(file);
+      if (!format) {
+        setFiles((current) =>
+          current.map((item) =>
+            item.file === file
+              ? {
+                  ...item,
+                  status: 'failed',
+                  progress: 0,
+                  error: 'Unsupported file format. Upload a PDF, DOCX, XLSX or CSV file.',
+                }
+              : item
+          )
+        );
+        return;
+      }
 
-    const maxBytes = MAX_FILE_SIZES[format];
-    if (file.size > maxBytes) {
-      setFiles((current) =>
-        current.map((item) =>
-          item.file === file
-            ? {
-                ...item,
-                status: 'failed',
-                progress: 0,
-                error: `File exceeds ${formatBytes(maxBytes)} limit for ${FORMAT_LABELS[format]}.`,
-              }
-            : item
-        )
-      );
-      return;
-    }
-
-    setFiles((current) =>
-      current.map((item) =>
-        item.file === file ? { ...item, status: 'uploading', progress: 0 } : item
-      )
-    );
-
-    try {
-      const response = await ingestionService.uploadDocument(
-        file,
-        {
-          document_category: metadata.document_category || undefined,
-          description: metadata.description || undefined,
-          source_reference: metadata.source_reference || undefined,
-        },
-        (progress) => {
-          setFiles((current) =>
-            current.map((item) =>
-              item.file === file
-                ? { ...item, status: 'uploading', progress }
-                : item
-            )
-          );
-        }
-      );
+      const maxBytes = MAX_FILE_SIZES[format];
+      if (file.size > maxBytes) {
+        setFiles((current) =>
+          current.map((item) =>
+            item.file === file
+              ? {
+                  ...item,
+                  status: 'failed',
+                  progress: 0,
+                  error: `File exceeds ${formatBytes(maxBytes)} limit for ${FORMAT_LABELS[format]}.`,
+                }
+              : item
+          )
+        );
+        return;
+      }
 
       setFiles((current) =>
         current.map((item) =>
-          item.file === file
-            ? {
-                ...item,
-                status: 'completed',
-                progress: 100,
-                documentId: response.document_id,
-                jobId: response.processing_job_id,
-                response,
-              }
-            : item
+          item.file === file ? { ...item, status: 'uploading', progress: 0 } : item
         )
       );
-      onDocumentUploaded(response);
-    } catch (error) {
-      setFiles((current) =>
-        current.map((item) =>
-          item.file === file
-            ? { ...item, status: 'failed', progress: 0, error: formatError(error) }
-            : item
-        )
-      );
-    }
-  },
-  [metadata, formatError, onDocumentUploaded],
+
+      try {
+        const response = await ingestionService.uploadDocument(
+          file,
+          {
+            document_category: metadata.document_category || undefined,
+            description: metadata.description || undefined,
+            source_reference: metadata.source_reference || undefined,
+          },
+          (progress) => {
+            setFiles((current) =>
+              current.map((item) =>
+                item.file === file
+                  ? { ...item, status: 'uploading', progress }
+                  : item
+              )
+            );
+          }
+        );
+
+        setFiles((current) =>
+          current.map((item) =>
+            item.file === file
+              ? {
+                  ...item,
+                  status: 'completed',
+                  progress: 100,
+                  documentId: response.document_id,
+                  jobId: response.processing_job_id,
+                  response,
+                }
+              : item
+          )
+        );
+        onDocumentUploaded(response);
+      } catch (error) {
+        setFiles((current) =>
+          current.map((item) =>
+            item.file === file
+              ? { ...item, status: 'failed', progress: 0, error: formatError(error) }
+              : item
+          )
+        );
+      }
+    },
+    [metadata, formatError, onDocumentUploaded]
   );
 
   const handleStartUpload = useCallback(() => {
@@ -185,73 +224,63 @@ export function DocumentUploadZone({
     setFiles((current) => current.filter((item) => item.file !== file));
   }, []);
 
-  const retryFile = useCallback((file: File) => {
-    setFiles((current) =>
-      current.map((item) =>
-        item.file === file
-          ? { ...item, status: 'idle', progress: 0, error: undefined }
-          : item
-      )
-    );
-    uploadFile(file);
-  }, [uploadFile]);
+  const retryFile = useCallback(
+    (file: File) => {
+      setFiles((current) =>
+        current.map((item) =>
+          item.file === file
+            ? { ...item, status: 'idle', progress: 0, error: undefined }
+            : item
+        )
+      );
+      uploadFile(file);
+    },
+    [uploadFile]
+  );
 
   const hasPending = files.some((item) => item.status === 'idle');
   const hasUploading = files.some((item) => item.status === 'uploading');
   const hasFailed = files.some((item) => item.status === 'failed');
 
   return (
-    <Card className="relative overflow-hidden">
+    <div className="relative overflow-hidden">
       <div className="pointer-events-none absolute inset-0 surface-grid opacity-40" />
-      <div className="relative p-6 sm:p-8">
-        <div className="flex items-start gap-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-circuit-border-strong bg-circuit-raised text-circuit-text">
+      <div className="relative space-y-4 p-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-circuit-border-strong bg-circuit-surface text-circuit-primary">
             <CloudUpload className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h3 className="text-base font-semibold tracking-tight text-circuit-text">
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold tracking-tight text-circuit-text">
               Upload industrial documents
             </h3>
-            <p className="mt-1 text-sm text-circuit-muted">
+            <p className="mt-1 text-xs leading-relaxed text-circuit-secondary">
               Upload PDF, DOCX, XLSX or CSV files. Originals are stored securely and
               registered for ingestion processing.
             </p>
           </div>
         </div>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-4">
-          <div className="border rounded-lg border-circuit-border-strong/60 bg-circuit-void/40 p-4 text-center">
-            <p className="eyebrow mb-1">Supported formats</p>
-            <p className="text-[11px] leading-relaxed text-circuit-muted">
-              {Object.entries(FORMAT_LABELS).map(
-                ([format, label]) => (
-                  <span key={format} className="block">
-                    {label} ({format})
-                  </span>
-                )
-              )}
-            </p>
-          </div>
-          <div className="border rounded-lg border-circuit-border-strong/60 bg-circuit-void/40 p-4 text-center">
-            <p className="eyebrow mb-1">Size limits</p>
-            <p className="text-[11px] leading-relaxed text-circuit-muted">
-              PDF 25 MB&nbsp;·&nbsp;DOCX 20 MB&nbsp;·&nbsp;XLSX 20 MB&nbsp;·&nbsp;CSV 10 MB
-            </p>
-          </div>
-          <div className="border rounded-lg border-circuit-border-strong/60 bg-circuit-void/40 p-4 text-center">
-            <p className="eyebrow mb-1">Duplicate detection</p>
-            <p className="text-[11px] leading-relaxed text-circuit-muted">
-              Identical files within your organisation are detected by checksum and
-              are not stored twice.
-            </p>
-          </div>
-          <div className="border rounded-lg border-circuit-border-strong/60 bg-circuit-void/40 p-4 text-center">
-            <p className="eyebrow mb-1">Privacy</p>
-            <p className="text-[11px] leading-relaxed text-circuit-muted">
-              Only your organisation can access its documents. Storage paths never
-              expose original file names.
-            </p>
-          </div>
+        <div className="grid grid-cols-2 gap-2">
+          {INFO_CARDS.map(({ icon: Icon, title, description }) => (
+            <div
+              key={title}
+              className="min-w-0 rounded-lg border border-circuit-border/70 bg-circuit-surface/60 p-3"
+            >
+              <div className="flex items-start gap-1.5">
+                <Icon
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-circuit-primary"
+                  aria-hidden="true"
+                />
+                <p className="min-w-0 break-words text-[11px] font-semibold uppercase leading-snug tracking-wide text-circuit-text">
+                  {title}
+                </p>
+              </div>
+              <p className="mt-1.5 break-words text-xs leading-relaxed text-circuit-secondary">
+                {description}
+              </p>
+            </div>
+          ))}
         </div>
 
         <div
@@ -263,20 +292,26 @@ export function DocumentUploadZone({
           onDragLeave={() => setIsDragActive(false)}
           onDrop={handleDrop}
           className={`
-            mt-6 rounded-lg border-2 border-dashed transition-colors duration-200
-            p-8 text-center
+            rounded-lg border-2 border-dashed transition-colors duration-200
+            px-4 py-5 text-center
             ${
               isDragActive
                 ? 'border-circuit-emerald bg-circuit-emerald/[0.08]'
-                : 'border-circuit-border-strong/60 bg-circuit-void/40 hover:border-circuit-emerald/50'
+                : 'border-circuit-border-strong/80 bg-circuit-surface/50 hover:border-circuit-emerald/60'
             }
           `}
         >
-          <p className="text-sm text-circuit-faint">Drag files here</p>
-          <p className="text-xs text-circuit-faint">— or —</p>
+          <CloudUpload
+            className="mx-auto h-5 w-5 text-circuit-secondary"
+            aria-hidden="true"
+          />
+          <p className="mt-2 text-sm font-medium text-circuit-text">Drag files here</p>
+          <p className="mt-0.5 text-xs text-circuit-secondary">
+            or choose files from your computer
+          </p>
           <label
             htmlFor="file-picker"
-            className="mt-3 block cursor-pointer"
+            className="mt-3 inline-flex cursor-pointer rounded-md focus-within:ring-2 focus-within:ring-circuit-primary/40 focus-within:ring-offset-2 focus-within:ring-offset-circuit-card"
           >
             <input
               id="file-picker"
@@ -288,16 +323,20 @@ export function DocumentUploadZone({
               aria-label="Choose files"
             />
             <Button variant="secondary" size="sm">
-              <FileUp className="h-4 w-4 mr-2" aria-hidden="true" />
+              <FileUp className="h-3.5 w-3.5" aria-hidden="true" />
               Choose files
             </Button>
           </label>
+          <p className="mt-2 text-[11px] text-circuit-secondary">
+            Up to {MAX_FILES} files per batch.
+          </p>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-2">
           <input
             id="document-category"
             name="document_category"
+            aria-label="Document category (optional)"
             value={metadata.document_category}
             onChange={(event) =>
               setMetadata((current) => ({
@@ -311,6 +350,7 @@ export function DocumentUploadZone({
           <input
             id="description"
             name="description"
+            aria-label="Description (optional)"
             value={metadata.description}
             onChange={(event) =>
               setMetadata((current) => ({
@@ -324,6 +364,7 @@ export function DocumentUploadZone({
           <input
             id="source-reference"
             name="source_reference"
+            aria-label="Source reference (optional)"
             value={metadata.source_reference}
             onChange={(event) =>
               setMetadata((current) => ({
@@ -336,64 +377,64 @@ export function DocumentUploadZone({
           />
         </div>
 
-        {batchError && (
-          <Alert variant="error" className="mt-4">
-            {batchError}
-          </Alert>
-        )}
+        {batchError && <Alert variant="error">{batchError}</Alert>}
 
         {files.length > 0 && (
-          <div className="mt-6 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-medium text-circuit-text">
                 {files.length} file{files.length > 1 ? 's' : ''} selected
               </span>
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={!hasFailed}
-                onClick={() => {
-                  files
-                    .filter((item) => item.status === 'failed')
-                    .forEach((item) => retryFile(item.file));
-                }}
-              >
-                Retry failed
-              </Button>
-              <Button
-                disabled={!hasPending || hasUploading}
-                onClick={handleStartUpload}
-              >
-                Start upload
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={!hasFailed}
+                  onClick={() => {
+                    files
+                      .filter((item) => item.status === 'failed')
+                      .forEach((item) => retryFile(item.file));
+                  }}
+                >
+                  Retry failed
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={!hasPending || hasUploading}
+                  onClick={handleStartUpload}
+                >
+                  Start upload
+                </Button>
+              </div>
             </div>
             <ul className="space-y-2">
               {files.map((item) => (
-                <li key={`${item.file.name}-${item.file.size}`}>
-                  <div className="flex items-center gap-3 rounded-lg border border-circuit-border/60 bg-circuit-void/40 p-3">
-                    <div className="flex items-center gap-2 flex-1">
+                <li key={`${item.file.name}-${item.file.size}`} className="min-w-0">
+                  <div className="flex min-w-0 items-center gap-2 rounded-lg border border-circuit-border/60 bg-circuit-surface/50 p-2.5">
+                    <div className="flex min-w-0 flex-1 items-center gap-2">
                       {item.status === 'uploading' ? (
                         <span
-                          className="h-4 w-4 border-2 border-circuit-emerald border-t-transparent rounded-full animate-spin"
+                          className="h-4 w-4 shrink-0 border-2 border-circuit-emerald border-t-transparent rounded-full animate-spin"
                           aria-hidden="true"
                         />
                       ) : item.status === 'completed' ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-circuit-success" aria-hidden="true" />
                       ) : item.status === 'failed' ? (
-                        <AlertCircle className="h-4 w-4 text-red-300" aria-hidden="true" />
+                        <AlertCircle className="h-4 w-4 shrink-0 text-circuit-error" aria-hidden="true" />
                       ) : (
-                        <FileUp className="h-4 w-4 text-circuit-faint" aria-hidden="true" />
+                        <FileUp className="h-4 w-4 shrink-0 text-circuit-secondary" aria-hidden="true" />
                       )}
-                      <span className="truncate text-sm text-circuit-text">
+                      <span className="min-w-0 flex-1 truncate text-sm text-circuit-text">
                         {item.file.name}
                       </span>
-                      <span className="text-[10px] font-mono text-circuit-faint">
+                      <span className="shrink-0 text-[10px] font-mono text-circuit-secondary">
                         {formatBytes(item.file.size)}
                       </span>
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="shrink-0 px-2"
                       onClick={() => removeFile(item.file)}
                       aria-label={`Remove ${item.file.name}`}
                     >
@@ -402,28 +443,28 @@ export function DocumentUploadZone({
                   </div>
                   {item.status !== 'idle' && (
                     <div className="mt-1 flex w-full items-center gap-2">
-                      <div className="flex-1 h-1.5 rounded-full border border-circuit-border/40 bg-circuit-void/60">
+                      <div className="flex-1 h-1.5 rounded-full border border-circuit-border/40 bg-circuit-surface">
                         <div
                           className="h-full rounded-full bg-circuit-emerald"
                           style={{ width: `${item.progress}%` }}
                         />
                       </div>
-                      <span className="text-[10px] font-mono text-circuit-faint">
+                      <span className="text-[10px] font-mono text-circuit-secondary">
                         {item.progress}%
                       </span>
                     </div>
                   )}
                   {item.error && (
-                    <Alert variant="error" className="mt-2 text-[11px]">
+                    <Alert variant="error" className="mt-2 text-xs">
                       {item.error}
                     </Alert>
                   )}
                   {item.status === 'completed' && item.response && (
-                    <div className="mt-2 flex items-center gap-2 text-xs text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      <span>
+                    <div className="mt-2 flex items-start gap-2 text-xs text-circuit-success">
+                      <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 break-words">
                         Registered as {item.response.filename} (checksum:{' '}
-                        {item.response.checksum.slice(0, 12)}…
+                        {item.response.checksum.slice(0, 12)}…)
                       </span>
                     </div>
                   )}
@@ -433,6 +474,6 @@ export function DocumentUploadZone({
           </div>
         )}
       </div>
-    </Card>
+    </div>
   );
 }

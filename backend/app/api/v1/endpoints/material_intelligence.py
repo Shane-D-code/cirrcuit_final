@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, status
@@ -160,7 +160,7 @@ def _parse_dt(value: str | datetime | None, field_name: str) -> datetime | None:
                 f"Invalid ISO 8601 date/time for '{field_name}'.",
             ) from exc
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=UTC)
     return dt
 
 
@@ -219,7 +219,9 @@ def _get_observation_or_404(
     return observation
 
 
-def _observation_access(service: MaterialIntelligenceService, observation: Any, user: User):
+def _observation_access(
+    service: MaterialIntelligenceService, observation: Any, user: User
+):
     profile = service.get_profile(observation.material_profile_id)
     if profile is not None:
         _ensure_profile_read_access(profile, user)
@@ -248,9 +250,7 @@ def _validate_provenance_links(
             )
     if extraction_version_id is not None:
         row = session.execute(
-            text(
-                "SELECT organisation_id FROM extraction_versions WHERE id = :id"
-            ),
+            text("SELECT organisation_id FROM extraction_versions WHERE id = :id"),
             {"id": extraction_version_id},
         ).first()
         if row is None:
@@ -284,11 +284,15 @@ def _serialize_condition(condition: MeasurementCondition) -> MeasurementConditio
     )
 
 
-def _serialize_profile(profile: Any, observation_count: int | None = None) -> MaterialProfileRead:
+def _serialize_profile(
+    profile: Any, observation_count: int | None = None
+) -> MaterialProfileRead:
     return MaterialProfileRead(
         id=str(profile.id),
         material_concept_id=str(profile.material_concept_id),
-        organisation_id=str(profile.organisation_id) if profile.organisation_id else None,
+        organisation_id=str(profile.organisation_id)
+        if profile.organisation_id
+        else None,
         profile_type=profile.profile_type,
         profile_name=profile.profile_name,
         description=profile.description,
@@ -309,7 +313,9 @@ def _serialize_observation(
 ) -> MaterialPropertyObservationRead:
     condition = None
     if observation.measurement_condition_id is not None and session is not None:
-        cond_obj = session.get(MeasurementCondition, observation.measurement_condition_id)
+        cond_obj = session.get(
+            MeasurementCondition, observation.measurement_condition_id
+        )
         if cond_obj is not None:
             condition = _serialize_condition(cond_obj)
     elif observation.measurement_condition_id is not None:
@@ -411,9 +417,7 @@ def _serialize_version(version: ObservationVersion) -> ObservationVersionRead:
         confidence_score=version.confidence_score,
         correction_reason=version.correction_reason,
         corrected_by_user_id=(
-            str(version.corrected_by_user_id)
-            if version.corrected_by_user_id
-            else None
+            str(version.corrected_by_user_id) if version.corrected_by_user_id else None
         ),
         created_at=_iso(version.created_at) or "",
     )
@@ -537,8 +541,14 @@ def list_material_concepts(
     search: str | None = None,
     limit: int = 100,
 ) -> list[MaterialConceptRead]:
-    del current_user
-    stmt = select(MaterialConcept).order_by(MaterialConcept.preferred_name.asc())
+    stmt = (
+        select(MaterialConcept)
+        .where(
+            (MaterialConcept.organisation_id.is_(None))
+            | (MaterialConcept.organisation_id == current_user.organisation_id)
+        )
+        .order_by(MaterialConcept.preferred_name.asc())
+    )
     if search and search.strip():
         pattern = f"%{search.strip()}%"
         stmt = stmt.where(
@@ -570,9 +580,7 @@ def create_material_concept(
             "Canonical code and preferred name must not be blank.",
         )
     existing = session.scalar(
-        select(MaterialConcept).where(
-            MaterialConcept.canonical_code == canonical_code
-        )
+        select(MaterialConcept).where(MaterialConcept.canonical_code == canonical_code)
     )
     if existing is not None:
         raise AppError(
@@ -609,9 +617,13 @@ def list_property_definitions(
     search: str | None = None,
     limit: int = 200,
 ) -> list[PropertyDefinitionRead]:
-    del current_user
-    stmt = select(PropertyDefinition).order_by(
-        PropertyDefinition.preferred_name.asc()
+    stmt = (
+        select(PropertyDefinition)
+        .where(
+            (PropertyDefinition.organisation_id.is_(None))
+            | (PropertyDefinition.organisation_id == current_user.organisation_id)
+        )
+        .order_by(PropertyDefinition.preferred_name.asc())
     )
     if search and search.strip():
         pattern = f"%{search.strip()}%"
@@ -671,6 +683,7 @@ def create_property_definition(
         min_value=payload.min_value,
         max_value=payload.max_value,
         ontology_version=payload.ontology_version,
+        organisation_id=current_user.organisation_id,
     )
     session.add(definition)
     session.flush()
@@ -699,14 +712,10 @@ def create_material_profile(
 
     profile_name = payload.profile_name.strip()
     if not profile_name:
-        raise ValidationError(
-            "invalid_profile_name", "Profile name must not be blank."
-        )
+        raise ValidationError("invalid_profile_name", "Profile name must not be blank.")
 
     if session.get(MaterialConcept, payload.material_concept_id) is None:
-        raise NotFoundError(
-            "material_concept_not_found", "Material concept not found."
-        )
+        raise NotFoundError("material_concept_not_found", "Material concept not found.")
 
     if payload.profile_type == "GLOBAL_REFERENCE":
         _require_viewer_role_for_global(current_user, "GLOBAL_REFERENCE")
@@ -894,6 +903,24 @@ def get_profile_completeness(
     return service.get_completeness(profile_id)
 
 
+# ── Pending evidence review count ────────────────────────────────────────
+
+
+@router.get(
+    "/observations/pending-review-count",
+    summary="Count pending evidence reviews for the caller's organisation",
+)
+def pending_review_count(
+    current_user: CurrentUser,
+    session: DbSession,
+) -> dict[str, int]:
+    """Count observations awaiting review (UNVERIFIED or PENDING_REVIEW)
+    across all profiles in the caller's organisation."""
+    service = MaterialIntelligenceService(session)
+    count = service.count_pending_reviews(current_user.organisation_id)
+    return {"pending_review_count": count}
+
+
 # ── Material Property Observation Endpoints ────────────────────────────────
 
 
@@ -913,10 +940,16 @@ def create_observation(
     service = MaterialIntelligenceService(session)
     profile = _get_profile_or_404(service, profile_id)
     _ensure_profile_write_access(profile, current_user)
-
-    if session.get(MaterialConcept, payload.material_concept_id) is None:
-        raise NotFoundError(
-            "material_concept_not_found", "Material concept not found."
+    target_concept = session.get(MaterialConcept, payload.material_concept_id)
+    if target_concept is None:
+        raise NotFoundError("material_concept_not_found", "Material concept not found.")
+    if (
+        target_concept.organisation_id is not None
+        and target_concept.organisation_id != current_user.organisation_id
+    ):
+        raise ForbiddenError(
+            "cross_tenant_access",
+            "You cannot create an observation for a material concept belonging to another organisation.",
         )
     if session.get(PropertyDefinition, payload.property_definition_id) is None:
         raise NotFoundError(
@@ -941,9 +974,7 @@ def create_observation(
     _validate_measurement_basis(payload.measurement_basis)
     _validate_finite_numbers(payload.numeric_value, payload.normalised_value)
     if not payload.raw_value.strip():
-        raise ValidationError(
-            "invalid_raw_value", "Raw value must not be blank."
-        )
+        raise ValidationError("invalid_raw_value", "Raw value must not be blank.")
     _validate_measurement_condition_reference(
         session,
         payload.measurement_condition_id,
@@ -1194,7 +1225,9 @@ def review_observation(
             "observation_id": observation.id,
             "organisation_id": observation.organisation_id,
             "reviewer_id": current_user.id,
-            "review_action": new_status if previous_status == new_status else f"{previous_status}_TO_{new_status}",
+            "review_action": new_status
+            if previous_status == new_status
+            else f"{previous_status}_TO_{new_status}",
             "review_notes": effective_notes,
         },
     )
@@ -1297,9 +1330,7 @@ def supersede_observation(
                 "material_concept_not_found", "Material concept not found."
             )
         if (
-            session.get(
-                PropertyDefinition, replacement_payload.property_definition_id
-            )
+            session.get(PropertyDefinition, replacement_payload.property_definition_id)
             is None
         ):
             raise NotFoundError(
@@ -1317,9 +1348,7 @@ def supersede_observation(
             replacement_payload.normalised_value,
         )
         if not replacement_payload.raw_value.strip():
-            raise ValidationError(
-                "invalid_raw_value", "Raw value must not be blank."
-            )
+            raise ValidationError("invalid_raw_value", "Raw value must not be blank.")
         _validate_measurement_condition_reference(
             session,
             replacement_payload.measurement_condition_id,
@@ -1348,9 +1377,7 @@ def supersede_observation(
             measurement_date=_parse_dt(
                 replacement_payload.measurement_date, "measurement_date"
             ),
-            observed_at=_parse_dt(
-                replacement_payload.observed_at, "observed_at"
-            ),
+            observed_at=_parse_dt(replacement_payload.observed_at, "observed_at"),
             source_type=replacement_payload.source_type,
             evidence_record_id=replacement_payload.evidence_record_id,
             extraction_version_id=replacement_payload.extraction_version_id,
@@ -1437,7 +1464,9 @@ def get_measurement_condition(
     _observation_access(service, observation, current_user)
     condition = None
     if observation.measurement_condition_id is not None:
-        condition = session.get(MeasurementCondition, observation.measurement_condition_id)
+        condition = session.get(
+            MeasurementCondition, observation.measurement_condition_id
+        )
     if condition is None:
         raise NotFoundError(
             "measurement_condition_not_found",
