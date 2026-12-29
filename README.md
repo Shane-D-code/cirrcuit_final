@@ -254,4 +254,10 @@ and `REFRESH_COOKIE_SECURE=true`.
 
 This foundation is **not claimed to be production-secure**. See
 [docs/SECURITY.md](docs/SECURITY.md) for the outstanding hardening checklist.
-# cirrcuit_final
+
+## Repository hosting
+
+This repository is maintained on the `main` branch of
+[Shane-D-code/cirrcuit_final](https://github.com/Shane-D-code/cirrcuit_final). All backend,
+frontend, documentation, and module work (ML intelligence, knowledge graph, ingestion, policy,
+standards, and related services) is pushed to that `main` branch.
