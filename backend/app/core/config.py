@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     migration_database_url: str | None = None
     worker_database_url: str | None = None
     readonly_database_url: str | None = None
+    # Explicit allow-list for platform operations that affect global models.
+    # Tenant ADMIN role alone never grants these powers.
+    platform_operator_user_ids: list[str] = Field(default_factory=list)
 
     # --- Authentication / tokens ---
     jwt_secret_key: str

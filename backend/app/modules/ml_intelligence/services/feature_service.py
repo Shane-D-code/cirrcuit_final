@@ -69,7 +69,7 @@ class FeatureService:
                     "material_profile_id": str(obs.material_profile_id),
                     "material_concept_id": str(obs.material_concept_id),
                     "property_name": obs.property_name or "",
-                    "canonical_property": obs.canonical_property or "",
+                    "canonical_property": obs.canonical_property or obs.property_name or "",
                     "numeric_value": obs.numeric_value,
                     "normalised_value": obs.normalised_value,
                     "raw_unit": obs.raw_unit or "",
@@ -91,9 +91,9 @@ class FeatureService:
             df["value_for_features"] = numeric_vals
 
             # Group by canonical property for aggregation
-            property_groups = df.groupby("canonical_property")
+            property_groups = df.groupby(["material_profile_id", "canonical_property"])
             feature_rows = []
-            for prop, group in property_groups:
+            for (_, prop), group in property_groups:
                 vals = group["value_for_features"].dropna()
                 if len(vals) == 0:
                     continue

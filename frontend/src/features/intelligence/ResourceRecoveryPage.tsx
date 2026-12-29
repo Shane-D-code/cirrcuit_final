@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -18,13 +19,16 @@ export function ResourceRecoveryPage() {
   const {
     data: opportunities,
     isPending: opportunitiesPending,
-  } = useRecoveryOpportunities({ page_size: 20 });
+    isError: opportunitiesError,
+  } = useRecoveryOpportunities({ limit: 20 });
   const {
     data: processingRequirements,
     isPending: requirementsPending,
-  } = useProcessingRequirements();
+    isError: requirementsError,
+  } = useProcessingRequirements({ limit: 20 });
   const recommend = useRecommendMaterialToApplication();
   const reviewOpportunity = useReviewOpportunity();
+  const [materialProfileId, setMaterialProfileId] = useState('');
 
   const isLoading = opportunitiesPending || requirementsPending;
 
@@ -37,7 +41,7 @@ export function ResourceRecoveryPage() {
     );
   }
 
-  const items = opportunities?.items ?? [];
+  const items = opportunities ?? [];
   const requirementItems = processingRequirements ?? [];
 
   return (
@@ -50,16 +54,31 @@ export function ResourceRecoveryPage() {
           "Material-to-application recommendations for industrial by-products and secondary materials. Deterministic suitability remains authoritative; ML ranking is additive where data exists."
         }
         actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void recommend.mutate({ material_id: '', persist: true })}
-            disabled={recommend.isPending}
-          >
-            {recommend.isPending ? 'Computing…' : 'Run Recommendations'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <input
+              aria-label="Material profile ID for recommendations"
+              className="rounded border border-circuit-border bg-circuit-surface px-3 py-2 text-sm"
+              value={materialProfileId}
+              onChange={(event) => setMaterialProfileId(event.target.value)}
+              placeholder="Material profile ID"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void recommend.mutate({ material_profile_id: materialProfileId.trim(), persist: true })}
+              disabled={recommend.isPending || !materialProfileId.trim()}
+            >
+              {recommend.isPending ? 'Computing…' : 'Run Recommendations'}
+            </Button>
+          </div>
         }
       />
+
+      {(opportunitiesError || requirementsError) && (
+        <Card className="p-4 border border-circuit-error/30 text-circuit-error">
+          Recovery intelligence could not be loaded. Try again in a moment.
+        </Card>
+      )}
 
       <section aria-label="Opportunity summary">
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
@@ -84,7 +103,7 @@ export function ResourceRecoveryPage() {
                   Potentially Suitable
                 </p>
                 <p className="font-display text-2xl font-medium text-circuit-text">
-                  {items.filter((o) => o.outcome === 'POTENTIALLY_SUITABLE').length}
+                  {items.filter((o) => o.technical_assessment === 'POTENTIALLY_SUITABLE').length}
                 </p>
               </div>
             </div>
@@ -97,7 +116,7 @@ export function ResourceRecoveryPage() {
                   Conditionally Suitable
                 </p>
                 <p className="font-display text-2xl font-medium text-circuit-text">
-                  {items.filter((o) => o.outcome === 'CONDITIONALLY_SUITABLE').length}
+                  {items.filter((o) => o.technical_assessment === 'CONDITIONALLY_SUITABLE').length}
                 </p>
               </div>
             </div>
@@ -110,7 +129,7 @@ export function ResourceRecoveryPage() {
                   Pending Review
                 </p>
                 <p className="font-display text-2xl font-medium text-circuit-text">
-                  {items.filter((o) => o.review_status === 'PENDING' || o.review_status === 'REQUIRES_REVIEW').length}
+                  {items.filter((o) => o.opportunity_status.toLowerCase().includes('review')).length}
                 </p>
               </div>
             </div>
@@ -134,33 +153,33 @@ export function ResourceRecoveryPage() {
                 <tr className="border-b border-circuit-border text-xs text-circuit-secondary uppercase tracking-[0.14em]">
                   <th className="pb-3 pr-4 text-left font-mono">Material</th>
                   <th className="pb-3 pr-4 text-left font-mono">Application</th>
-                  <th className="pb-3 pr-4 text-left font-mono">Outcome</th>
+                  <th className="pb-3 pr-4 text-left font-mono">Assessment</th>
                   <th className="pb-3 pr-4 text-left font-mono">Score</th>
                   <th className="pb-3 pr-4 text-left font-mono">Review</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-circuit-border/60">
                 {items.map((o) => (
-                  <tr key={o.id} className="text-circuit-text">
+                  <tr key={o.opportunity_id} className="text-circuit-text">
                     <td className="py-3 pr-4 font-mono text-xs">{o.material_profile_id.slice(0, 8)}…</td>
-                    <td className="py-3 pr-4 font-mono text-xs">{o.application_name}</td>
+                    <td className="py-3 pr-4 font-mono text-xs">{o.target_application_name ?? 'Not available'}</td>
                     <td className="py-3 pr-4 font-mono text-xs">
-                      <span className={cn('rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]', outcomeTone(o.outcome))}>
-                        {o.outcome.replace(/_/g, ' ')}
+                      <span className={cn('rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]', outcomeTone(o.technical_assessment ?? ''))}>
+                        {o.technical_assessment?.replace(/_/g, ' ') ?? 'Not available'}
                       </span>
                     </td>
                     <td className="py-3 pr-4 font-mono text-xs">
-                      {o.suitability_score != null ? (o.suitability_score * 100).toFixed(0) + '%' : '—'}
+                      {o.confidence_score != null ? o.confidence_score.toFixed(3) : 'Not available'}
                     </td>
                     <td className="py-3 pr-4 font-mono text-xs">
-                      <span className={cn('rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]', reviewTone(o.review_status))}>
-                        {o.review_status}
+                      <span className={cn('rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]', reviewTone(o.opportunity_status))}>
+                        {o.opportunity_status}
                       </span>
-                      {(o.review_status === 'PENDING' || o.review_status === 'REQUIRES_REVIEW') && (
+                      {o.opportunity_status.toLowerCase().includes('review') && (
                         <Button
                           size="sm"
                           variant="secondary"
-                          onClick={() => void reviewOpportunity.mutate({ opportunityId: o.id, input: { review_status: 'APPROVED', reviewer_notes: null } })}
+                          onClick={() => void reviewOpportunity.mutate({ opportunityId: o.opportunity_id, input: { review_status: 'APPROVED', review_notes: null } })}
                           disabled={reviewOpportunity.isPending}
                         >
                           Approve
@@ -185,14 +204,14 @@ export function ResourceRecoveryPage() {
         ) : (
           <ul className="divide-y divide-circuit-border/60">
             {requirementItems.map((r) => (
-              <li key={r.id} className="py-3">
+              <li key={r.requirement_id} className="py-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-secondary">{r.requirement_type}</p>
-                    <p className="text-sm text-circuit-text">{r.description}</p>
+                    <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-secondary">{r.processing_category}</p>
+                    <p className="text-sm text-circuit-text">{r.technical_rationale ?? 'Not available'}</p>
                   </div>
-                  <span className={cn('rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]', r.is_required ? 'border-circuit-moss/30 bg-circuit-moss/10 text-circuit-moss' : 'border-circuit-border bg-circuit-surface text-circuit-secondary')}>
-                    {r.is_required ? 'Required' : 'Optional'}
+                  <span className={cn('rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]', reviewTone(r.review_status))}>
+                    {r.review_status}
                   </span>
                 </div>
               </li>

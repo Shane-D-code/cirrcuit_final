@@ -48,6 +48,9 @@ from app.modules.policy.models.material_category import (
 from app.modules.policy.models.model_registry import (
     ModelRegistry,
 )
+from app.modules.policy.models.reference_model_subscription import (
+    ReferenceModelSubscription,
+)
 from app.modules.policy.models.organisation_compliance_profile import (
     OrganisationComplianceProfile,
 )
@@ -120,6 +123,7 @@ __all__ = [
     "Jurisdiction",
     "MaterialCategory",
     "ModelRegistry",
+    "ReferenceModelSubscription",
     "OrganisationComplianceProfile",
     "PolicyAmendment",
     "PolicyChangeEvent",

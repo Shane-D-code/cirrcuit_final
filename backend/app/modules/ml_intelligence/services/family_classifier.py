@@ -80,6 +80,8 @@ class ClassifierReport:
     test_sources: int
     per_class: dict[str, dict[str, Any]]
     macro_f1: dict[str, float]  # model -> macro f1
+    missingness_only_macro_f1: float
+    missing_fraction_by_class: dict[str, dict[str, float]]
     confusion_matrix: dict[str, Any]  # model -> {labels, matrix}
     calibration: dict[str, Any]
     exposed_classes: list[str]
@@ -296,6 +298,29 @@ class FamilyClassifier:
                 cal = {}
             calibration[name] = cal
 
+        # Diagnostic only: quantify whether the pattern of absent properties
+        # predicts family, using the same source-group holdout. This does not
+        # replace or alter any exposure gate.
+        missingness_train = X_train.isna().astype(float)
+        missingness_test = X_test.isna().astype(float)
+        missingness_model = GradientBoostingClassifier(random_state=42)
+        missingness_model.fit(missingness_train, y_train)
+        missingness_score = float(
+            f1_score(
+                y_test,
+                missingness_model.predict(missingness_test),
+                average="macro",
+                zero_division=0,
+            )
+        )
+        missing_by_class = {
+            str(label): {
+                str(feature): float(X.loc[y == label, feature].isna().mean())
+                for feature in feature_names
+            }
+            for label in classes
+        }
+
         # ---- gates ----
         test_source_counts = sources_test.value_counts().to_dict()
         exposed: list[str] = []
@@ -353,6 +378,8 @@ class FamilyClassifier:
             test_sources=int(sources_test.nunique()),
             per_class={name: per_class[name] for name in models},
             macro_f1=macro_f1,
+            missingness_only_macro_f1=missingness_score,
+            missing_fraction_by_class=missing_by_class,
             confusion_matrix=confusion,
             calibration=calibration,
             exposed_classes=sorted(exposed),
@@ -384,7 +411,7 @@ class FamilyClassifier:
                 "Licence: TabPFN v2 community/research - attribution required "
                 "(see model card)."
             ),
-            evaluation_config=json.dumps(
+            evaluation_config=dict(
                 {
                     "hf_model_id": "Prior-Labs/TabPFN-v2-clf",
                     "hf_revision": TABPFN_V2_CLF_REVISION,
@@ -410,7 +437,7 @@ class FamilyClassifier:
         evaluation = EvaluationResult(
             model_id=model.id,
             dataset_version_id=None,
-            evaluation_config=json.dumps(
+            evaluation_config=dict(
                 {
                     "task": "material_family_classification",
                     "split": "group_shuffle_split_by_source_paper",
@@ -424,7 +451,7 @@ class FamilyClassifier:
                     "skipped_missing_source": report.skipped_due_to_missing_source,
                 }
             ),
-            metrics=json.dumps(
+            metrics=dict(
                 {
                     "macro_f1": report.macro_f1,
                     "per_class": report.per_class["tabpfn_v2_clf"],
@@ -452,8 +479,6 @@ class FamilyClassifier:
         job context) and only returns a family if it is a gated, exposed
         class; otherwise returns an abstain reason.
         """
-        from tabpfn.classifier import ModelVersion, TabPFNClassifier
-
         # Load the registered model to learn which families passed the gates.
         model_row = self._session.scalar(
             select(ModelRegistry).where(
@@ -469,8 +494,19 @@ class FamilyClassifier:
                 "model_revision": TABPFN_V2_CLF_REVISION,
             }
         config = model_row.evaluation_config or {}
+        if isinstance(config, str):  # rows written by older code
+            config = json.loads(config)
         exposed = set(config.get("exposed_classes", []) or [])
         gate_reasons = config.get("gate_reasons", {}) or {}
+
+        try:
+            from tabpfn.classifier import ModelVersion, TabPFNClassifier
+        except ImportError:
+            return {
+                "predicted_family": None,
+                "abstain_reason": "tabpfn is not installed (requirements-ml.txt)",
+                "model_revision": TABPFN_V2_CLF_REVISION,
+            }
 
         X, y, sources, profile_ids, feature_names, skipped = self.build_dataset()
         model = TabPFNClassifier.create_default_for_version(ModelVersion.V2)

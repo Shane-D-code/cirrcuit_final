@@ -24,7 +24,10 @@ from app.modules.ml_intelligence.models.quality import QualityReview
 from app.modules.ml_intelligence.repositories.prediction_record_repository import (
     PredictionRecordRepository,
 )
-from app.modules.ml_intelligence.repositories.quality import QualityReviewRepository
+from app.modules.ml_intelligence.repositories.quality import (
+    MaterialQualityAnomalyRepository,
+    QualityReviewRepository,
+)
 from app.modules.ml_intelligence.services.anomaly_detection_service import (
     AnomalyDetectionService,
 )
@@ -56,7 +59,7 @@ class QualityService:
         self._dataset_service = dataset_service
         self._anomaly_service = anomaly_service
         self._prediction_service = prediction_service
-        self._anomalies = None  # type: ignore[assignment]
+        self._anomalies = MaterialQualityAnomalyRepository(session)
         self._reviews = QualityReviewRepository(session)
         self._predictions = PredictionRecordRepository(session)
 

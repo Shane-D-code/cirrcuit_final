@@ -302,7 +302,9 @@ class Worker:
                     handler, payload, settings.job_processing_timeout_seconds
                 )
                 duration_ms = max(0, int((time.perf_counter() - started) * 1000))
-                repo.complete(job_id, duration_ms=duration_ms)
+                completed = repo.complete(job_id, duration_ms=duration_ms)
+                if "result" in payload:
+                    completed.payload = payload
                 session.commit()
                 self._queue.acknowledge(job.queue_name, job_id)
                 self._jobs_processed += 1

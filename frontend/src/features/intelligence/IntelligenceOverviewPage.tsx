@@ -28,17 +28,17 @@ import {
 export function IntelligenceOverviewPage() {
   const navigate = useNavigate();
 
-  const { data: anomalies, isPending: anomaliesPending } = useAnomalies({ page_size: 5 });
-  const { data: forecasts, isPending: forecastsPending } = useForecasts({ page_size: 5 });
-  const { data: opportunities, isPending: opportunitiesPending } = useRecoveryOpportunities({ page_size: 5 });
-  const { data: predictiveOpportunities, isPending: predictivePending } = usePredictiveOpportunities({ page_size: 5 });
+  const { data: anomalies, isPending: anomaliesPending } = useAnomalies({ limit: 5 });
+  const { data: forecasts, isPending: forecastsPending } = useForecasts({ limit: 5 });
+  const { data: opportunities, isPending: opportunitiesPending } = useRecoveryOpportunities({ limit: 5 });
+  const { data: predictiveOpportunities, isPending: predictivePending } = usePredictiveOpportunities({ limit: 5 });
 
   const isLoading = anomaliesPending || forecastsPending || opportunitiesPending || predictivePending;
 
-  const anomalyItems = anomalies?.items ?? [];
-  const forecastItems = forecasts?.items ?? [];
-  const opportunityItems = opportunities?.items ?? [];
-  const predictiveItems = predictiveOpportunities?.items ?? [];
+  const anomalyItems = anomalies ?? [];
+  const forecastItems = forecasts ?? [];
+  const opportunityItems = opportunities ?? [];
+  const predictiveItems = predictiveOpportunities ?? [];
 
   const hasAnomalies = anomalyItems.length > 0;
   const hasForecasts = forecastItems.length > 0;
@@ -372,7 +372,7 @@ export function IntelligenceOverviewPage() {
                   </div>
                   <ul className="divide-y divide-circuit-border/60">
                     {anomalyItems.slice(0, 3).map((a) => (
-                      <li key={a.id} className="py-3">
+                      <li key={a.anomaly_id} className="py-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-secondary">
@@ -415,14 +415,14 @@ export function IntelligenceOverviewPage() {
                   </div>
                   <ul className="divide-y divide-circuit-border/60">
                     {forecastItems.slice(0, 3).map((f) => (
-                      <li key={f.id} className="py-3">
+                      <li key={f.forecast_id} className="py-3">
                         <div className="flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-circuit-secondary">
-                              {f.metric_type}
+                              {f.forecast_type}
                             </p>
                             <p className="text-sm font-medium text-circuit-text truncate">
-                              {f.material_concept_id}
+                              {f.material_category}
                             </p>
                           </div>
                           <span className={cn(

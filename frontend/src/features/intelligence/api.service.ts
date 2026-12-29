@@ -53,34 +53,41 @@ export interface QualityConsistency {
 }
 
 export interface Anomaly {
-  id: string;
-  material_id: string;
+  anomaly_id: string;
+  material_profile_id: string;
+  material_concept_id: string | null;
+  observation_id: string | null;
   property_name: string;
-  value: number | null;
+  observed_value: number | null;
+  unit: string | null;
   expected_min: number | null;
   expected_max: number | null;
   severity: 'low' | 'medium' | 'high' | 'critical';
   detection_method: string;
+  anomaly_score: number | null;
   explanation: string | null;
-  review_status: 'DETECTED' | 'UNDER_REVIEW' | 'CONFIRMED' | 'DISMISSED' | 'NEEDS_LAB_TEST';
+  review_status: string;
+  review_notes: string | null;
+  detection_timestamp: string | null;
+  model_version: string | null;
   created_at: string;
 }
 
 export interface AnomalyReviewInput {
   review_status: 'CONFIRMED' | 'DISMISSED' | 'NEEDS_LAB_TEST';
-  reviewer_notes?: string | null;
+  review_notes?: string | null;
 }
 
 export interface PropertyPrediction {
-  id: string;
-  material_id: string;
-  property_name: string;
+  prediction_id: string;
+  target_property: string;
   predicted_value: number | null;
   unit: string | null;
   confidence: number | null;
-  data_sufficient: boolean;
+  uncertainty: number | null;
+  status: string;
+  prediction_timestamp: string | null;
   model_version: string | null;
-  created_at: string;
 }
 
 export interface PredictionReviewInput {
@@ -91,80 +98,100 @@ export interface PredictionReviewInput {
 export const qualityService = {
   async getQualityProfile(materialId: string): Promise<QualityProfile> {
     const response = await apiClient.get<QualityProfile>(
-      `/ml/materials/${materialId}/quality-profile`,
+      `/materials/${materialId}/quality-profile`,
     );
     return response.data;
   },
 
   async getQualityHistory(materialId: string): Promise<QualityHistoryEntry[]> {
     const response = await apiClient.get<QualityHistoryEntry[]>(
-      `/ml/materials/${materialId}/quality-history`,
+      `/materials/${materialId}/quality-history`,
     );
     return response.data;
   },
 
   async getQualityConsistency(materialId: string): Promise<QualityConsistency[]> {
     const response = await apiClient.get<QualityConsistency[]>(
-      `/ml/materials/${materialId}/quality-consistency`,
+      `/materials/${materialId}/quality-consistency`,
     );
     return response.data;
   },
 
-  async detectAnomalies(materialId: string, persist = false): Promise<Anomaly[]> {
-    const response = await apiClient.post<Anomaly[]>(
-      `/ml/materials/${materialId}/detect-anomalies`,
+  async detectAnomalies(materialId: string, propertyName: string, persist = false): Promise<unknown> {
+    const response = await apiClient.post<unknown>(
+      `/materials/${materialId}/detect-anomalies`,
       {},
-      { params: { persist: String(persist) } },
+      { params: { property_name: propertyName, persist } },
     );
     return response.data;
   },
 
   async listAnomalies(
-    materialId?: string,
-    params?: { severity?: string; review_status?: string; page?: number; page_size?: number },
-  ): Promise<{ items: Anomaly[]; total: number }> {
-    const response = await apiClient.get<{ items: Anomaly[]; total: number }>(
-      materialId ? `/ml/materials/${materialId}/anomalies` : '/anomalies',
+    materialId: string,
+    params?: { severity?: string; review_status?: string; limit?: number; offset?: number },
+  ): Promise<Anomaly[]> {
+    const response = await apiClient.get<Anomaly[]>(
+      `/materials/${materialId}/anomalies`,
       { params },
     );
     return response.data;
   },
 
-  async reviewAnomaly(anomalyId: string, input: AnomalyReviewInput): Promise<Anomaly> {
-    const response = await apiClient.post<Anomaly>(
-      `/anomalies/${anomalyId}/review`,
-      input,
+  async reviewAnomaly(anomalyId: string, input: AnomalyReviewInput): Promise<Pick<Anomaly, 'anomaly_id' | 'review_status' | 'review_notes'>> {
+    const response = await apiClient.post<Pick<Anomaly, 'anomaly_id' | 'review_status' | 'review_notes'>>(
+      `/materials/anomalies/${anomalyId}/review`,
+      undefined,
+      { params: input },
     );
     return response.data;
   },
 
-  async predictProperties(materialId: string): Promise<PropertyPrediction[]> {
-    const response = await apiClient.post<PropertyPrediction[]>(
-      `/ml/materials/${materialId}/predict-properties`,
-      {},
-    );
-    return response.data;
-  },
-
-  async trainPropertyPredictor(materialId: string): Promise<{ model_version: string }> {
-    const response = await apiClient.post<{ model_version: string }>(
-      `/ml/materials/${materialId}/predict-properties/train`,
-      {},
-    );
-    return response.data;
-  },
-
-  async listPredictions(materialId?: string): Promise<PropertyPrediction[]> {
-    const response = await apiClient.get<PropertyPrediction[]>(
-      materialId ? `/ml/materials/${materialId}/predictions` : '/predictions',
-    );
-    return response.data;
-  },
-
-  async reviewPrediction(predictionId: string, input: PredictionReviewInput): Promise<PropertyPrediction> {
+  async predictProperties(materialId: string, targetProperty: string): Promise<PropertyPrediction> {
     const response = await apiClient.post<PropertyPrediction>(
-      `/predictions/${predictionId}/review`,
-      input,
+      `/materials/${materialId}/predict-properties`,
+      undefined,
+      { params: { target_property: targetProperty } },
+    );
+    return response.data;
+  },
+
+  async trainPropertyPredictor(materialId: string, targetProperty: string): Promise<{
+    target_property: string;
+    train_samples: number;
+    test_samples: number;
+    metrics: Record<string, number>;
+    beats_baseline: boolean | null;
+    split_strategy: string | null;
+    warning: string | null;
+  }> {
+    const response = await apiClient.post<{
+      target_property: string;
+      train_samples: number;
+      test_samples: number;
+      metrics: Record<string, number>;
+      beats_baseline: boolean | null;
+      split_strategy: string | null;
+      warning: string | null;
+    }>(
+      `/materials/${materialId}/predict-properties/train`,
+      undefined,
+      { params: { target_property: targetProperty } },
+    );
+    return response.data;
+  },
+
+  async listPredictions(materialId: string): Promise<PropertyPrediction[]> {
+    const response = await apiClient.get<PropertyPrediction[]>(
+      `/materials/${materialId}/predictions`,
+    );
+    return response.data;
+  },
+
+  async reviewPrediction(predictionId: string, input: PredictionReviewInput): Promise<{ review_status: string; review_notes: string | null }> {
+    const response = await apiClient.post<{ review_status: string; review_notes: string | null }>(
+      `/materials/predictions/${predictionId}/review`,
+      undefined,
+      { params: { review_status: input.review_status, review_notes: input.reviewer_notes } },
     );
     return response.data;
   },
@@ -175,48 +202,64 @@ export const qualityService = {
 // ---------------------------------------------------------------------------
 
 export interface ForecastRecord {
-  id: string;
-  metric_type: 'supply' | 'demand';
-  material_concept_id: string;
-  horizon_days: number;
+  forecast_id: string;
+  forecast_type: string;
+  material_category: string;
   geographic_scope: string | null;
-  status: 'CURRENT' | 'STALE' | 'INSUFFICIENT_DATA' | 'DEGRADED' | 'FAILED';
-  forecast_values: Array<{ period: string; value: number | null; unit: string }>;
-  confidence_interval: Array<{ period: string; lower: number | null; upper: number | null }> | null;
+  horizon_days: number;
+  granularity: string;
+  model_type: string;
+  model_version: string | null;
+  forecast_start: string | null;
+  forecast_end: string | null;
   data_sufficient: boolean;
-  created_at: string;
-  updated_at: string | null;
+  status: string;
+  generated_at: string | null;
+  expires_at: string | null;
+  warning: string | null;
 }
 
 export interface ForecastAccuracy {
-  forecast_id: string;
+  accuracy_id: string;
+  window_start: string | null;
+  window_end: string | null;
   mae: number | null;
   rmse: number | null;
   mape: number | null;
   wmape: number | null;
   bias: number | null;
-  evaluated_at: string;
+  interval_coverage: number | null;
+  test_samples: number;
+  created_at: string | null;
 }
 
 export interface SupplyDemandGap {
-  material_concept_id: string;
+  material_category: string;
   geographic_scope: string | null;
-  supply_total: number | null;
-  demand_total: number | null;
-  gap: number | null;
-  unit: string | null;
-  as_of: string;
+  supply_quantity: number;
+  demand_quantity: number;
+  balance: number;
+  gap_type: string;
+  description: string;
+  supply_listing_count: number;
+  demand_listing_count: number;
+  is_observed: boolean;
+  is_predicted: boolean;
+  confidence: number;
+  methodology: string;
 }
 
 export const forecastingService = {
   async listForecasts(params?: {
-    metric_type?: 'supply' | 'demand';
+    forecast_type?: string;
+    material_category?: string;
+    geographic_scope?: string;
     status?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<{ items: ForecastRecord[]; total: number }> {
-    const response = await apiClient.get<{ items: ForecastRecord[]; total: number }>(
-      '/ml/forecasts',
+    limit?: number;
+    offset?: number;
+  }): Promise<ForecastRecord[]> {
+    const response = await apiClient.get<ForecastRecord[]>(
+      '/forecasts',
       { params },
     );
     return response.data;
@@ -224,46 +267,46 @@ export const forecastingService = {
 
   async getForecast(forecastId: string): Promise<ForecastRecord> {
     const response = await apiClient.get<ForecastRecord>(
-      `/ml/forecasts/${forecastId}`,
+      `/forecasts/${forecastId}`,
     );
     return response.data;
   },
 
-  async getForecastAccuracy(forecastId: string): Promise<ForecastAccuracy> {
-    const response = await apiClient.get<ForecastAccuracy>(
-      `/ml/forecasts/${forecastId}/accuracy`,
+  async getForecastAccuracy(forecastId: string): Promise<ForecastAccuracy[]> {
+    const response = await apiClient.get<ForecastAccuracy[]>(
+      `/forecasts/${forecastId}/accuracy`,
     );
     return response.data;
   },
 
   async getSupplyDemandGap(params?: {
-    material_concept_id?: string;
+    material_category?: string;
     geographic_scope?: string;
   }): Promise<SupplyDemandGap> {
     const response = await apiClient.get<SupplyDemandGap>(
-      '/ml/forecasts/supply-demand-gap',
+      '/forecasts/supply-demand-gap',
       { params },
     );
     return response.data;
   },
 
   async generateForecast(params: {
-    metric_type: 'supply' | 'demand';
-    material_concept_id: string;
+    material_category: string;
+    listing_type?: string;
     horizon_days: number;
-    geographic_scope?: string;
-    persist?: boolean;
+    model_type?: string;
   }): Promise<ForecastRecord> {
     const response = await apiClient.post<ForecastRecord>(
-      '/ml/forecasts/generate',
+      '/forecasts/generate',
       params,
+      { params: { persist: true } },
     );
     return response.data;
   },
 
-  async markStale(): Promise<{ marked_count: number }> {
-    const response = await apiClient.post<{ marked_count: number }>(
-      '/ml/forecasts/mark-stale',
+  async markStale(): Promise<{ marked_stale: number }> {
+    const response = await apiClient.post<{ marked_stale: number }>(
+      '/forecasts/mark-stale',
       {},
     );
     return response.data;
@@ -275,48 +318,51 @@ export const forecastingService = {
 // ---------------------------------------------------------------------------
 
 export interface RecoveryOpportunity {
-  id: string;
-  material_id: string;
+  opportunity_id: string;
+  source_facility_id: string | null;
   material_profile_id: string;
-  application_id: string;
-  application_name: string;
-  suitability_score: number | null;
-  outcome:
-    | 'POTENTIALLY_SUITABLE'
-    | 'CONDITIONALLY_SUITABLE'
-    | 'INSUFFICIENT_INFORMATION'
-    | 'TECHNICALLY_UNSUITABLE'
-    | 'REGULATORY_REVIEW_REQUIRED';
-  technical_suitability: string | null;
-  missing_properties: string[] | null;
-  regulatory_requirements: string[] | null;
-  evidence_references: string[] | null;
-  processing_requirements: string[] | null;
-  environmental_estimate: string | null;
-  review_status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REQUIRES_REVIEW';
-  created_at: string;
+  material_concept_id: string | null;
+  target_application_id: string | null;
+  target_application_name: string | null;
+  target_industry: string | null;
+  opportunity_status: string;
+  technical_assessment: string | null;
+  evidence_status: string | null;
+  regulatory_assessment: string | null;
+  processing_requirements: unknown;
+  estimated_quantity: number | null;
+  quantity_unit: string | null;
+  geographic_scope: string | null;
+  confidence_score: number | null;
+  limitations: string | null;
+  review_notes: string | null;
+  reviewer_user_id: string | null;
+  reviewed_at: string | null;
+  created_at: string | null;
 }
 
 export interface ProcessingRequirement {
-  id: string;
-  material_id: string;
-  application_id: string;
-  requirement_type: string;
-  description: string;
-  is_required: boolean;
+  requirement_id: string;
+  material_category: string | null;
+  target_application: string | null;
+  processing_category: string;
+  technical_rationale: string | null;
+  applicable_property_conditions: Record<string, unknown> | null;
+  source: string | null;
+  review_status: string;
+  limitations: string | null;
+  created_at: string | null;
 }
 
 export const recoveryService = {
   async listOpportunities(params?: {
-    material_id?: string;
-    application_id?: string;
-    outcome?: string;
-    review_status?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<{ items: RecoveryOpportunity[]; total: number }> {
-    const response = await apiClient.get<{ items: RecoveryOpportunity[]; total: number }>(
-      '/ml/recommendations/opportunities',
+    material_profile_id?: string;
+    opportunity_status?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<RecoveryOpportunity[]> {
+    const response = await apiClient.get<RecoveryOpportunity[]>(
+      '/recommendations/opportunities',
       { params },
     );
     return response.data;
@@ -324,24 +370,46 @@ export const recoveryService = {
 
   async getOpportunity(opportunityId: string): Promise<RecoveryOpportunity> {
     const response = await apiClient.get<RecoveryOpportunity>(
-      `/ml/recommendations/opportunities/${opportunityId}`,
+      `/recommendations/opportunities/${opportunityId}`,
     );
     return response.data;
   },
 
   async recommendMaterialToApplication(params: {
-    material_id: string;
-    application_id?: string;
+    material_profile_id: string;
+    max_recommendations?: number;
     persist?: boolean;
-  }): Promise<RecoveryOpportunity> {
-    const response = await apiClient.post<RecoveryOpportunity>(
-      '/ml/recommendations/material-to-application',
-      params,
+  }): Promise<{
+    material_profile_id: string;
+    material_name: string;
+    total_recommendations: number;
+    deterministic_recommendations: number;
+    exploratory_recommendations: number;
+    recommendations: Array<Record<string, unknown>>;
+    similar_materials_count: number;
+    methodology: string;
+    ai_overrides_regulatory: boolean;
+  }> {
+    const { persist = false, ...body } = params;
+    const response = await apiClient.post<{
+      material_profile_id: string;
+      material_name: string;
+      total_recommendations: number;
+      deterministic_recommendations: number;
+      exploratory_recommendations: number;
+      recommendations: Array<Record<string, unknown>>;
+      similar_materials_count: number;
+      methodology: string;
+      ai_overrides_regulatory: boolean;
+    }>(
+      '/recommendations/material-to-application',
+      body,
+      { params: { persist } },
     );
     return response.data;
   },
 
-  async listAlternativeApplications(materialId: string): Promise<Array<{
+  async listAlternativeApplications(materialName: string): Promise<Array<{
     application_id: string;
     application_name: string;
     suitability_score: number | null;
@@ -353,44 +421,52 @@ export const recoveryService = {
       suitability_score: number | null;
       outcome: string;
     }>>(
-      '/ml/recommendations/alternative-applications',
-      { params: { material_id: materialId } },
+      '/recommendations/alternative-applications',
+      { params: { material_name: materialName } },
     );
     return response.data;
   },
 
   async reviewOpportunity(opportunityId: string, input: {
-    review_status: 'APPROVED' | 'REJECTED' | 'REQUIRES_REVIEW';
-    reviewer_notes?: string | null;
-  }): Promise<RecoveryOpportunity> {
-    const response = await apiClient.post<RecoveryOpportunity>(
-      `/ml/recommendations/opportunities/${opportunityId}/review`,
-      input,
+    review_status: string;
+    outcome?: string | null;
+    review_notes?: string | null;
+  }): Promise<Pick<RecoveryOpportunity, 'opportunity_id' | 'opportunity_status' | 'review_notes'>> {
+    const response = await apiClient.post<Pick<RecoveryOpportunity, 'opportunity_id' | 'opportunity_status' | 'review_notes'>>(
+      `/recommendations/opportunities/${opportunityId}/review`,
+      undefined,
+      { params: input },
     );
     return response.data;
   },
 
   async listProcessingRequirements(params?: {
-    material_id?: string;
-    application_id?: string;
+    material_category?: string;
+    processing_category?: string;
+    review_status?: string;
+    limit?: number;
+    offset?: number;
   }): Promise<ProcessingRequirement[]> {
     const response = await apiClient.get<ProcessingRequirement[]>(
-      '/ml/recommendations/processing-requirements',
+      '/recommendations/processing-requirements',
       { params },
     );
     return response.data;
   },
 
   async createProcessingRequirement(input: {
-    material_id: string;
-    application_id: string;
-    requirement_type: string;
-    description: string;
-    is_required?: boolean;
+    processing_category: string;
+    technical_rationale?: string;
+    source?: string;
+    target_application?: string;
+    material_category?: string;
+    limitations?: string;
+    review_status?: string;
   }): Promise<ProcessingRequirement> {
     const response = await apiClient.post<ProcessingRequirement>(
-      '/ml/recommendations/processing-requirements',
-      input,
+      '/recommendations/processing-requirements',
+      undefined,
+      { params: input },
     );
     return response.data;
   },
@@ -401,25 +477,28 @@ export const recoveryService = {
 // ---------------------------------------------------------------------------
 
 export interface ExchangeOpportunity {
-  id: string;
-  supply_listing_id: string;
-  demand_listing_id: string;
-  material_concept_id: string;
-  deterministic_eligible: boolean;
-  ranking_score: number | null;
-  ranking_explanation: string | null;
-  feature_contributions: Record<string, number> | null;
+  opportunity_id: string;
+  opportunity_type: string;
+  material_concept_id: string | null;
+  supply_listing_id: string | null;
+  demand_listing_id: string | null;
+  title: string;
+  description: string | null;
+  explanation: string | null;
+  deterministic_score: number | null;
+  predictive_score: number | null;
+  combined_score: number | null;
+  confidence_score: number | null;
+  geographic_scope: string | null;
+  estimated_quantity: number | null;
+  quantity_unit: string | null;
+  estimated_delivered_cost: number | null;
+  cost_currency: string | null;
+  opportunity_status: string;
+  regulatory_readiness: string | null;
+  fulfilment_feasibility: string | null;
   model_version: string | null;
-  dataset_version: string | null;
-  data_sufficient: boolean;
-  location: string | null;
-  distance_km: number | null;
-  delivered_cost_estimate: number | null;
-  currency: string | null;
-  fulfilment_risk: 'low' | 'medium' | 'high' | null;
-  conversion_probability: number | null;
-  regulatory_readiness: 'ready' | 'pending' | 'review_required' | null;
-  created_at: string;
+  created_at: string | null;
 }
 
 export interface ConversionPrediction {
@@ -431,60 +510,99 @@ export interface ConversionPrediction {
 }
 
 export interface FulfilmentRiskAssessment {
-  entity_type: 'order' | 'shipment';
-  entity_id: string;
-  risk_level: 'low' | 'medium' | 'high';
+  assessment_id: string;
+  order_id: string | null;
+  shipment_id: string | null;
+  risk_type: string;
+  risk_level: string;
+  risk_score: number;
+  confidence_score: number | null;
   risk_factors: string[] | null;
+  explanation: string | null;
+  recommended_actions: string[] | null;
+  model_version: string | null;
   data_sufficient: boolean;
+  warning: string | null;
+  assessment_timestamp: string | null;
 }
 
 export interface CostEstimate {
-  origin: string | null;
-  destination: string | null;
+  estimate_id: string;
+  supply_listing_id: string | null;
+  demand_listing_id: string | null;
+  origin_location: string | null;
+  destination_location: string | null;
   distance_km: number | null;
-  rate_per_tonne_km: number | null;
-  handling_cost_per_tonne: number | null;
-  tax_rate_percent: number | null;
-  delivered_cost_total: number | null;
-  currency: string | null;
-  confidence: 'CONFIRMED' | 'ESTIMATED' | null;
+  quantity_tonnes: number;
+  estimated_freight_cost: number | null;
+  estimated_handling_cost: number | null;
+  estimated_total_cost: number | null;
+  cost_currency: string | null;
+  cost_breakdown: Record<string, unknown>;
+  model_version: string | null;
+  confidence_score: number | null;
   data_sufficient: boolean;
+  warning: string | null;
+  created_at: string | null;
 }
 
 export interface PredictiveAlert {
-  id: string;
-  alert_type: 'opportunity' | 'risk' | 'conversion' | 'fulfilment';
+  alert_id: string;
+  alert_type: string;
   title: string;
-  message: string;
-  severity: 'low' | 'medium' | 'high';
+  description: string | null;
+  explanation: string | null;
+  severity: string;
   related_entity_type: string | null;
   related_entity_id: string | null;
-  acknowledged: boolean;
-  created_at: string;
+  alert_status: string;
+  sent_at: string | null;
+  acknowledged_at: string | null;
+  dismissed_at: string | null;
+  data_sufficient: boolean;
+  model_version: string | null;
+  created_at: string | null;
 }
 
 export const predictiveService = {
   async rankMatches(params: {
-    supply_listing_id?: string;
-    demand_listing_id?: string;
-    perspective: 'BUYER' | 'SELLER';
-  }): Promise<ExchangeOpportunity[]> {
-    const response = await apiClient.post<ExchangeOpportunity[]>(
-      '/ml/exchange/matches/rank',
+    candidate_matches: Array<Record<string, unknown>>;
+    use_ml_ranking?: boolean;
+  }): Promise<{
+    total_candidates: number;
+    eligible_count: number;
+    ineligible_count: number;
+    ml_ranking_applied: boolean;
+    ranked_matches: Array<Record<string, unknown>>;
+    ineligible_matches: Array<Record<string, unknown>>;
+    methodology: string;
+    ml_overrides_eligibility: boolean;
+  }> {
+    const response = await apiClient.post<{
+      total_candidates: number;
+      eligible_count: number;
+      ineligible_count: number;
+      ml_ranking_applied: boolean;
+      ranked_matches: Array<Record<string, unknown>>;
+      ineligible_matches: Array<Record<string, unknown>>;
+      methodology: string;
+      ml_overrides_eligibility: boolean;
+    }>(
+      '/exchange/matches/rank',
       params,
     );
     return response.data;
   },
 
   async listOpportunities(params?: {
+    opportunity_type?: string;
+    opportunity_status?: string;
     material_concept_id?: string;
-    location?: string;
-    min_score?: number;
-    page?: number;
-    page_size?: number;
-  }): Promise<{ items: ExchangeOpportunity[]; total: number }> {
-    const response = await apiClient.get<{ items: ExchangeOpportunity[]; total: number }>(
-      '/ml/exchange/opportunities/list',
+    limit?: number;
+    offset?: number;
+  }): Promise<ExchangeOpportunity[]> {
+    const response = await apiClient.get<ExchangeOpportunity[]>(
+      '/exchange/opportunities/list',
       { params },
     );
     return response.data;
@@ -492,14 +610,14 @@ export const predictiveService = {
 
   async getOpportunity(opportunityId: string): Promise<ExchangeOpportunity> {
     const response = await apiClient.get<ExchangeOpportunity>(
-      `/ml/exchange/opportunities/${opportunityId}`,
+      `/exchange/opportunities/${opportunityId}`,
     );
     return response.data;
   },
 
   async getConversionPrediction(listingId: string): Promise<ConversionPrediction> {
     const response = await apiClient.get<ConversionPrediction>(
-      `/ml/exchange/listings/${listingId}/conversion-prediction`,
+      `/exchange/listings/${listingId}/conversion-prediction`,
     );
     return response.data;
   },
@@ -509,47 +627,50 @@ export const predictiveService = {
     entityId: string;
   }): Promise<FulfilmentRiskAssessment> {
     const response = await apiClient.get<FulfilmentRiskAssessment>(
-      `/ml/exchange/${params.entityType}s/${params.entityId}/fulfilment-risk`,
+      `/exchange/${params.entityType}s/${params.entityId}/fulfilment-risk`,
     );
     return response.data;
   },
 
   async getCostEstimate(params: {
-    origin?: string;
-    destination?: string;
-    quantity_tonnes?: number;
+    origin_location: string;
+    destination_location: string;
+    quantity_tonnes: number;
   }): Promise<CostEstimate> {
     const response = await apiClient.get<CostEstimate>(
-      '/ml/exchange/cost-estimate',
+      '/exchange/cost-estimate',
       { params },
     );
     return response.data;
   },
 
   async listAlerts(params?: {
+    alert_type?: string;
     severity?: string;
-    acknowledged?: boolean;
-    page?: number;
-    page_size?: number;
-  }): Promise<{ items: PredictiveAlert[]; total: number }> {
-    const response = await apiClient.get<{ items: PredictiveAlert[]; total: number }>(
-      '/ml/exchange/alerts',
+    alert_status?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PredictiveAlert[]> {
+    const response = await apiClient.get<PredictiveAlert[]>(
+      '/exchange/alerts',
       { params },
     );
     return response.data;
   },
 
   async createAlert(input: {
-    alert_type: 'opportunity' | 'risk' | 'conversion' | 'fulfilment';
+    alert_type: string;
     title: string;
-    message: string;
-    severity: 'low' | 'medium' | 'high';
+    description?: string;
+    explanation?: string;
+    severity: string;
     related_entity_type?: string;
     related_entity_id?: string;
   }): Promise<PredictiveAlert> {
     const response = await apiClient.post<PredictiveAlert>(
-      '/ml/exchange/alerts',
-      input,
+      '/exchange/alerts',
+      undefined,
+      { params: input },
     );
     return response.data;
   },
@@ -560,54 +681,95 @@ export const predictiveService = {
 // ---------------------------------------------------------------------------
 
 export interface ModelRegistryEntry {
-  id: string;
-  name: string;
-  version: string;
+  model_id: string;
+  organisation_id: string | null;
+  model_name: string;
+  model_version: string;
   model_type: string;
-  status: 'DEVELOPMENT' | 'EXPERIMENTAL' | 'APPROVED' | 'DEPLOYED' | 'RETIRED';
-  artefact_hash: string | null;
+  description: string | null;
+  deployment_status: string;
+  approval_status: string;
+  revision: string | null;
+  licence: string;
   known_limitations: string | null;
-  approved_at: string | null;
-  deployed_at: string | null;
-  created_at: string;
+  enabled: boolean;
+  metrics: Record<string, unknown>;
+  dataset_version_id: string | null;
 }
 
 export interface DatasetVersion {
   id: string;
   name: string;
   version: string;
-  record_count: number | null;
+  record_count: number;
   created_at: string;
 }
 
 export interface EvaluationResult {
-  id: string;
+  evaluation_id: string;
   model_id: string;
-  dataset_id: string;
-  metric_name: string;
-  metric_value: number | null;
-  evaluated_at: string;
+  dataset_version_id: string | null;
+  evaluation_config: Record<string, unknown>;
+  metrics: Record<string, unknown>;
+  approval_status: string;
+  review_notes: string | null;
+  created_at: string;
 }
 
 export interface PredictionRecord {
   id: string;
-  model_id: string;
+  prediction_type: string;
+  model_id: string | null;
+  model_version: string | null;
+  dataset_version_id: string | null;
   input_references: Record<string, unknown> | null;
-  output: Record<string, unknown> | null;
+  prediction_output: Record<string, unknown>;
+  confidence: number | null;
+  uncertainty: number | null;
+  explanation: string | null;
+  prediction_timestamp: string;
+  status: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface DataDriftRecord {
   id: string;
-  dataset_id: string;
-  drift_detected: boolean;
-  drift_score: number | null;
+  organisation_id: string | null;
+  model_id: string | null;
+  dataset_version_id: string | null;
+  feature_name: string;
+  drift_metric: string;
+  drift_score: number;
+  drift_threshold: number;
+  severity: string;
+  resolved: boolean;
   detected_at: string;
+  resolution_notes: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export const governanceService = {
   async listModels(): Promise<ModelRegistryEntry[]> {
     const response = await apiClient.get<ModelRegistryEntry[]>('/ml-intelligence/models');
+    return response.data;
+  },
+
+  async optInReferenceModel(modelId: string): Promise<{
+    model_id: string;
+    model_version: string;
+    enabled: boolean;
+  }> {
+    const response = await apiClient.post(`/ml-intelligence/reference-models/${modelId}/opt-in`);
+    return response.data;
+  },
+
+  async optOutReferenceModel(modelId: string): Promise<{
+    model_id: string;
+    enabled: boolean;
+  }> {
+    const response = await apiClient.delete(`/ml-intelligence/reference-models/${modelId}/opt-in`);
     return response.data;
   },
 
@@ -617,22 +779,24 @@ export const governanceService = {
   },
 
   async listEvaluations(params?: { model_id?: string }): Promise<EvaluationResult[]> {
-    const response = await apiClient.get<EvaluationResult[]>('/ml-intelligence/evaluations', {
+    const response = await apiClient.get<EvaluationResult[]>('/policy/ml/evaluations', {
       params,
     });
     return response.data;
   },
 
   async listPredictionRecords(params?: { model_id?: string; page?: number; page_size?: number }): Promise<{ items: PredictionRecord[]; total: number }> {
-    const response = await apiClient.get<{ items: PredictionRecord[]; total: number }>(
+    const limit = params?.page_size ?? 100;
+    const offset = Math.max(0, ((params?.page ?? 1) - 1) * limit);
+    const response = await apiClient.get<PredictionRecord[]>(
       '/prediction-records',
-      { params },
+      { params: { model_id: params?.model_id, limit, offset } },
     );
-    return response.data;
+    return { items: response.data, total: response.data.length };
   },
 
   async listDriftRecords(params?: { dataset_id?: string }): Promise<DataDriftRecord[]> {
-    const response = await apiClient.get<DataDriftRecord[]>('/drift', { params });
+    const response = await apiClient.get<DataDriftRecord[]>('/drift/records', { params });
     return response.data;
   },
 };

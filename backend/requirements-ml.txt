@@ -1,0 +1,3 @@
+# Optional: material family classifier (downloads weights from Hugging Face).
+-r requirements.txt
+tabpfn>=2.0

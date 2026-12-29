@@ -37,7 +37,7 @@ class ModelRegistry(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     __table_args__ = (
         CheckConstraint(
             "model_type IN "
-            "('embedding','classifier','ner','reranker','extraction','other')",
+            "('embedding','classifier','anomaly_detector','forecaster','ranker','ner','reranker','extraction','other','regressor')",
             name="ck_model_registry_model_type_valid",
         ),
         CheckConstraint(

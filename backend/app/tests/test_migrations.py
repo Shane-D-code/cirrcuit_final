@@ -12,7 +12,7 @@ def test_migrations_are_at_head_and_create_expected_schema(
     db_session: Session,
     alembic_head: str,
 ) -> None:
-    assert alembic_head == "0045_ml_document_extraction"
+    assert alembic_head == "0049_ml_model_type_names"
 
     tables = set(
         db_session.scalars(
@@ -114,6 +114,7 @@ def test_migrations_are_at_head_and_create_expected_schema(
         "compliance_reviews",
         # Phase 8 — Policy Intelligence (Milestone 8C)
         "model_registry",
+        "reference_model_subscriptions",
         "dataset_versions",
         "evaluation_results",
         "policy_embeddings",

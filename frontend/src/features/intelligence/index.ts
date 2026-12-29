@@ -63,6 +63,7 @@ export {
   usePredictiveAlerts,
   useCreatePredictiveAlert,
   useModels,
+  useReferenceModelOptIn,
   useDatasets,
   useEvaluations,
   usePredictionRecords,

@@ -20,7 +20,9 @@ from uuid import UUID
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import NotFoundError, ValidationError
+from app.models.fulfilment.shipment import Shipment
 from app.models.listing import DemandListing, SupplyListing
+from app.models.quotations import Order
 from app.modules.ml_intelligence.models.predictive_exchange import (
     ConversionPrediction,
     CostEstimate,
@@ -237,6 +239,28 @@ class PredictiveExchangeService:
 
     # ---- Fulfilment risk prediction ----
 
+    def _require_visible_entity(
+        self,
+        organisation_id: UUID,
+        order_id: UUID | None,
+        shipment_id: UUID | None,
+    ) -> None:
+        """404 unless the order/shipment exists and involves this organisation."""
+        model, entity_id, name = (
+            (Order, order_id, "order")
+            if order_id is not None
+            else (Shipment, shipment_id, "shipment")
+        )
+        entity = self._session.get(model, entity_id)
+        parties = {
+            getattr(entity, column.key)
+            for column in model.__table__.columns
+            if column.key.endswith("organisation_id")
+        } if entity is not None else set()
+        if organisation_id not in parties:
+            raise NotFoundError(f"{name}_not_found", f"{name.title()} not found.")
+
+
     def assess_fulfilment_risk(
         self,
         *,
@@ -255,6 +279,8 @@ class PredictiveExchangeService:
                 "missing_entity",
                 "Either order_id or shipment_id must be provided.",
             )
+
+        self._require_visible_entity(organisation_id, order_id, shipment_id)
 
         # Baseline risk assessment (insufficient data for ML model)
         risk_score = 0.3  # Low-medium baseline
@@ -568,6 +594,12 @@ class PredictiveExchangeService:
         data_sufficient: bool = False,
     ) -> PredictiveAlert:
         """Create a predictive alert."""
+        allowed = ("info", "low", "medium", "high", "critical")
+        severity = severity.lower()
+        if severity not in allowed:
+            raise ValidationError(
+                "invalid_severity", f"severity must be one of {list(allowed)}"
+            )
         alert = PredictiveAlert(
             organisation_id=organisation_id,
             alert_type=alert_type,

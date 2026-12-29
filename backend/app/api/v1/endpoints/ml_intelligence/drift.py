@@ -69,6 +69,13 @@ def detect_drift(
     """
     import numpy as np
 
+    from app.core.exceptions import NotFoundError
+    from app.modules.policy.models.model_registry import ModelRegistry
+
+    model = session.get(ModelRegistry, model_id)
+    if model is None or model.organisation_id not in (None, current_user.organisation_id):
+        raise NotFoundError("model_not_found", "Model not found.")
+
     ref = np.array(reference_values)
     curr = np.array(current_values)
 
@@ -122,6 +129,7 @@ def detect_drift(
         detected_at=datetime.now(UTC),
     )
     session.add(drift_record)
+    session.flush()  # assigns the id used by the audit event
     record_audit_event(
         session,
         organisation_id=current_user.organisation_id,

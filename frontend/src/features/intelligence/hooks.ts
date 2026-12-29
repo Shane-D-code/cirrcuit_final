@@ -45,13 +45,19 @@ export function useQualityConsistency(materialId: string | null) {
 export function useAnomalies(params?: {
   materialId?: string;
   severity?: string;
-  reviewStatus?: string;
-  page?: number;
-  page_size?: number;
+  review_status?: string;
+  limit?: number;
+  offset?: number;
 }) {
   return useQuery({
     queryKey: ['quality', 'anomalies', params],
-    queryFn: () => qualityService.listAnomalies(params?.materialId, params),
+    queryFn: () => qualityService.listAnomalies(params!.materialId!, {
+      severity: params?.severity,
+      review_status: params?.review_status,
+      limit: params?.limit,
+      offset: params?.offset,
+    }),
+    enabled: Boolean(params?.materialId),
     staleTime: 60_000,
   });
 }
@@ -59,10 +65,10 @@ export function useAnomalies(params?: {
 export function useDetectAnomalies() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ materialId, persist }: { materialId: string; persist?: boolean }) =>
-      qualityService.detectAnomalies(materialId, persist),
+    mutationFn: ({ materialId, propertyName, persist }: { materialId: string; propertyName: string; persist?: boolean }) =>
+      qualityService.detectAnomalies(materialId, propertyName, persist),
     onSuccess: (_, { materialId }) => {
-      void queryClient.invalidateQueries({ queryKey: ['quality', 'anomalies', { materialId }] });
+      void queryClient.invalidateQueries({ queryKey: ['quality', 'anomalies'] });
       void queryClient.invalidateQueries({ queryKey: ['quality', 'profile', materialId] });
     },
   });
@@ -91,8 +97,9 @@ export function usePredictProperties(materialId: string | null) {
 export function useTrainPropertyPredictor() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (materialId: string) => qualityService.trainPropertyPredictor(materialId),
-    onSuccess: (_, materialId) => {
+    mutationFn: ({ materialId, targetProperty }: { materialId: string; targetProperty: string }) =>
+      qualityService.trainPropertyPredictor(materialId, targetProperty),
+    onSuccess: (_, { materialId }) => {
       void queryClient.invalidateQueries({ queryKey: ['quality', 'predictions', materialId] });
     },
   });
@@ -101,8 +108,9 @@ export function useTrainPropertyPredictor() {
 export function useCreatePropertyPrediction() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (materialId: string) => qualityService.predictProperties(materialId),
-    onSuccess: (_, materialId) => {
+    mutationFn: ({ materialId, targetProperty }: { materialId: string; targetProperty: string }) =>
+      qualityService.predictProperties(materialId, targetProperty),
+    onSuccess: (_, { materialId }) => {
       void queryClient.invalidateQueries({ queryKey: ['quality', 'predictions', materialId] });
     },
   });
@@ -124,10 +132,12 @@ export function useReviewPrediction() {
 // ---------------------------------------------------------------------------
 
 export function useForecasts(params?: {
-  metricType?: 'supply' | 'demand';
+  forecast_type?: string;
+  material_category?: string;
+  geographic_scope?: string;
   status?: string;
-  page?: number;
-  page_size?: number;
+  limit?: number;
+  offset?: number;
 }) {
   return useQuery({
     queryKey: ['forecasts', params],
@@ -191,12 +201,10 @@ export function useMarkStale() {
 // ---------------------------------------------------------------------------
 
 export function useRecoveryOpportunities(params?: {
-  material_id?: string;
-  application_id?: string;
-  outcome?: string;
-  review_status?: string;
-  page?: number;
-  page_size?: number;
+  material_profile_id?: string;
+  opportunity_status?: string;
+  limit?: number;
+  offset?: number;
 }) {
   return useQuery({
     queryKey: ['recovery', 'opportunities', params],
@@ -237,8 +245,11 @@ export function useReviewOpportunity() {
 }
 
 export function useProcessingRequirements(params?: {
-  material_id?: string;
-  application_id?: string;
+  material_category?: string;
+  processing_category?: string;
+  review_status?: string;
+  limit?: number;
+  offset?: number;
 }) {
   return useQuery({
     queryKey: ['recovery', 'processing-requirements', params],
@@ -252,11 +263,11 @@ export function useProcessingRequirements(params?: {
 // ---------------------------------------------------------------------------
 
 export function usePredictiveOpportunities(params?: {
-  materialConceptId?: string;
-  location?: string;
-  minScore?: number;
-  page?: number;
-  page_size?: number;
+  opportunity_type?: string;
+  opportunity_status?: string;
+  material_concept_id?: string;
+  limit?: number;
+  offset?: number;
 }) {
   return useQuery({
     queryKey: ['exchange', 'opportunities', params],
@@ -307,22 +318,32 @@ export function useFulfilmentRisk(params: {
 }
 
 export function useCostEstimate(params?: {
-  origin?: string;
-  destination?: string;
-  quantityTonnes?: number;
+  origin_location?: string;
+  destination_location?: string;
+  quantity_tonnes?: number;
 }) {
   return useQuery({
     queryKey: ['exchange', 'cost-estimate', params],
-    queryFn: () => predictiveService.getCostEstimate(params ?? {}),
+    queryFn: () => predictiveService.getCostEstimate({
+      origin_location: params!.origin_location!,
+      destination_location: params!.destination_location!,
+      quantity_tonnes: params!.quantity_tonnes!,
+    }),
+    enabled: Boolean(
+      params?.origin_location &&
+      params.destination_location &&
+      params.quantity_tonnes != null
+    ),
     staleTime: 60_000,
   });
 }
 
 export function usePredictiveAlerts(params?: {
+  alert_type?: string;
   severity?: string;
-  acknowledged?: boolean;
-  page?: number;
-  page_size?: number;
+  alert_status?: string;
+  limit?: number;
+  offset?: number;
 }) {
   return useQuery({
     queryKey: ['exchange', 'alerts', params],
@@ -351,6 +372,19 @@ export function useModels() {
     queryKey: ['governance', 'models'],
     queryFn: () => governanceService.listModels(),
     staleTime: 60_000,
+  });
+}
+
+export function useReferenceModelOptIn() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ modelId, enabled }: { modelId: string; enabled: boolean }) =>
+      enabled
+        ? governanceService.optInReferenceModel(modelId)
+        : governanceService.optOutReferenceModel(modelId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['models'] });
+    },
   });
 }
 

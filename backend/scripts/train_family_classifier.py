@@ -26,7 +26,7 @@ if str(BACKEND) not in sys.path:
 import app.models  # noqa: F401 - configure SQLAlchemy mappers
 import app.modules.knowledge_graph.models  # noqa: F401 - resolves 'Facility' string relationships
 from app.db.session import SessionLocal  # noqa: E402
-from app.db.tenant import clear_tenant_context, set_tenant_context  # noqa: E402
+from app.db.tenant import clear_tenant_context  # noqa: E402
 from app.modules.ml_intelligence.services.family_classifier import (  # noqa: E402
     FamilyClassifier,
     GATE_MIN_PRECISION,
@@ -34,12 +34,15 @@ from app.modules.ml_intelligence.services.family_classifier import (  # noqa: E4
     GATE_MIN_TEST_SOURCES,
     TABPFN_V2_CLF_REVISION,
 )
+from app.modules.ml_intelligence.services.open_dataset_ingestion import (  # noqa: E402
+    OpenDatasetIngestionService,
+)
 
 
 def main() -> int:
     session = SessionLocal()
     try:
-        set_tenant_context(session, "6310d4be-fd75-44ff-9778-b70c8f636ac7")
+        OpenDatasetIngestionService(session)._set_reference_tenant()
         classifier = FamilyClassifier(session)
         report = classifier.evaluate()
         print(json.dumps({
@@ -54,6 +57,8 @@ def main() -> int:
             "test_sources": report.test_sources,
             "skipped_missing_source": report.skipped_due_to_missing_source,
             "macro_f1": report.macro_f1,
+            "missingness_only_macro_f1": report.missingness_only_macro_f1,
+            "missing_fraction_by_class": report.missing_fraction_by_class,
             "per_class": report.per_class,
             "confusion_matrix": report.confusion_matrix,
             "calibration": report.calibration,

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Clock, AlertTriangle, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -19,13 +20,16 @@ export function SupplyDemandForecastPage() {
   const {
     data: forecasts,
     isPending: forecastsPending,
-  } = useForecasts({ page_size: 20 });
+    isError: forecastsError,
+  } = useForecasts({ limit: 20 });
   const {
     data: gap,
     isPending: gapPending,
+    isError: gapError,
   } = useSupplyDemandGap();
   const generateForecast = useGenerateForecast();
   const markStale = useMarkStale();
+  const [materialCategory, setMaterialCategory] = useState('');
 
   const isLoading = forecastsPending || gapPending;
 
@@ -38,8 +42,8 @@ export function SupplyDemandForecastPage() {
     );
   }
 
-  const items = forecasts?.items ?? [];
-  const staleCount = items.filter((f) => f.status === 'STALE').length;
+  const items = forecasts ?? [];
+  const staleCount = items.filter((f) => f.status.toLowerCase() === 'stale').length;
   const insufficientCount = items.filter((f) => f.data_sufficient === false).length;
 
   return (
@@ -47,6 +51,7 @@ export function SupplyDemandForecastPage() {
       <PageHeader
         breadcrumb={<Breadcrumbs />}
         eyebrow="Supply & Demand Forecasting"
+        accent="cyan"
         title="Forecasts"
         description={
           "Supply and demand forecasts with backtesting, gap analysis, and accuracy metrics. Forecasts use statistical baselines when insufficient data is available — never trained predictions without adequate history."
@@ -64,6 +69,12 @@ export function SupplyDemandForecastPage() {
           </>
         }
       />
+
+      {(forecastsError || gapError) && (
+        <Card role="alert" className="p-4 border border-circuit-error/30 text-circuit-error">
+          Forecast data could not be loaded. Try again in a moment.
+        </Card>
+      )}
 
       <section aria-label="Forecast summary">
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
@@ -116,7 +127,7 @@ export function SupplyDemandForecastPage() {
                   Supply-Demand Gap
                 </p>
                 <p className="font-display text-2xl font-medium text-circuit-text">
-                  {gap?.gap != null ? gap.gap.toFixed(2) : '—'} {gap?.unit ?? ''}
+                  {gap ? gap.balance.toFixed(2) : 'Not available'}
                 </p>
               </div>
             </div>
@@ -134,25 +145,25 @@ export function SupplyDemandForecastPage() {
             <div className="mt-2 flex items-center gap-4">
               <div className="text-center">
                 <p className="text-[10px] font-medium text-circuit-secondary">Listed Supply</p>
-                <p className="font-mono text-sm text-circuit-text">{gap.supply_total != null ? gap.supply_total.toFixed(2) : '—'} {gap.unit}</p>
+                <p className="font-mono text-sm text-circuit-text">{gap.supply_quantity.toFixed(2)}</p>
               </div>
               <div className="flex items-center gap-2 text-circuit-secondary text-[10px]">
                 <span>=</span>
               </div>
               <div className="text-center">
                 <p className="text-[10px] font-medium text-circuit-secondary">Expressed Demand</p>
-                <p className="font-mono text-sm text-circuit-text">{gap.demand_total != null ? gap.demand_total.toFixed(2) : '—'} {gap.unit}</p>
+                <p className="font-mono text-sm text-circuit-text">{gap.demand_quantity.toFixed(2)}</p>
               </div>
               <div className="flex items-center gap-2 text-circuit-secondary text-[10px]">
                 <span>=</span>
               </div>
               <div className="text-center">
                 <p className="text-[10px] font-medium text-circuit-secondary">Gap</p>
-                <p className={`font-mono text-sm ${gap.gap != null && gap.gap > 0 ? 'text-circuit-moss' : gap.gap != null && gap.gap < 0 ? 'text-circuit-error' : 'text-circuit-text'}`}>
-                  {gap.gap != null ? gap.gap.toFixed(2) : '—'} {gap.unit}
+                <p className={`font-mono text-sm ${gap.balance > 0 ? 'text-circuit-moss' : gap.balance < 0 ? 'text-circuit-error' : 'text-circuit-text'}`}>
+                  {gap.balance.toFixed(2)}
                 </p>
               </div>
-              <p className="mt-2 text-[10px] text-circuit-secondary">As of {formatDateTime(gap.as_of)}</p>
+              <p className="mt-2 text-[10px] text-circuit-secondary">{gap.description}</p>
             </div>
           </Card>
         </section>
@@ -164,14 +175,23 @@ export function SupplyDemandForecastPage() {
             <p className="eyebrow">Forecasts</p>
             <span className="section-rule-sage bg-circuit-accent" aria-hidden="true" />
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => void generateForecast.mutate({ metric_type: 'supply', material_concept_id: '', horizon_days: 30 })}
-            disabled={generateForecast.isPending}
-          >
-            {generateForecast.isPending ? 'Generating…' : 'Generate Forecast'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <input
+              aria-label="Material category for forecast"
+              className="rounded border border-circuit-border bg-circuit-surface px-3 py-2 text-sm"
+              value={materialCategory}
+              onChange={(event) => setMaterialCategory(event.target.value)}
+              placeholder="Material category"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void generateForecast.mutate({ material_category: materialCategory.trim(), horizon_days: 30 })}
+              disabled={generateForecast.isPending || !materialCategory.trim()}
+            >
+              {generateForecast.isPending ? 'Generating…' : 'Generate Forecast'}
+            </Button>
+          </div>
         </div>
         {items.length === 0 ? (
           <EmptyState compact icon={Clock} title="No forecasts" description="Supply and demand forecasts will appear here once generated." />
@@ -190,9 +210,9 @@ export function SupplyDemandForecastPage() {
               </thead>
               <tbody className="divide-y divide-circuit-border/60">
                 {items.map((f) => (
-                  <tr key={f.id} className="text-circuit-text">
-                    <td className="py-3 pr-4 font-mono text-xs">{f.metric_type}</td>
-                    <td className="py-3 pr-4 font-mono text-xs">{f.material_concept_id}</td>
+                  <tr key={f.forecast_id} className="text-circuit-text">
+                    <td className="py-3 pr-4 font-mono text-xs">{f.forecast_type}</td>
+                    <td className="py-3 pr-4 font-mono text-xs">{f.material_category}</td>
                     <td className="py-3 pr-4 font-mono text-xs">{f.horizon_days} days</td>
                     <td className="py-3 pr-4 font-mono text-xs">
                       <span className={cn('rounded-lg border px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.12em]', forecastStatusTone(f.status))}>
@@ -204,7 +224,7 @@ export function SupplyDemandForecastPage() {
                         {f.data_sufficient === false ? 'Insufficient' : 'Sufficient'}
                       </span>
                     </td>
-                    <td className="py-3 pr-4 font-mono text-xs text-circuit-secondary">{formatDateTime(f.updated_at ?? f.created_at)}</td>
+                    <td className="py-3 pr-4 font-mono text-xs text-circuit-secondary">{formatDateTime(f.generated_at)}</td>
                   </tr>
                 ))}
               </tbody>

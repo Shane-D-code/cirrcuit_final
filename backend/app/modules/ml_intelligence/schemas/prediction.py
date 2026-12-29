@@ -173,6 +173,14 @@ class PropertyPredictionResult(BaseModel):
     target_mean: float
     target_std: float
     data_sufficient: bool
+    model_id: str | None = None
+    model_version: str | None = None
+    beats_baseline: bool | None = None
+    split_strategy: str | None = None
+    train_sources: int | None = None
+    test_sources: int | None = None
+    source_group_overlap: bool | None = None
+    warning: str | None = None
 
 
 class PropertyValuePredictionRequest(BaseModel):

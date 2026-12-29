@@ -123,7 +123,7 @@ def test_model_cards_200(client, register_organisation, login, auth_headers, db_
         assert m["licence"]
 
 
-def test_toggle_model_admin_only(
+def test_tenant_admin_cannot_toggle_global_model(
     client,
     register_organisation,
     login,
@@ -142,15 +142,8 @@ def test_toggle_model_admin_only(
         f"/api/v1/ml-intelligence/models/{model_id}/toggle",
         headers=headers,
     )
-    assert response.status_code == 200, response.text
-    assert response.json()["deployment_status"] == "approved"
-
-    # Toggle back off.
-    response = client.post(
-        f"/api/v1/ml-intelligence/models/{model_id}/toggle",
-        headers=headers,
-    )
-    assert response.json()["deployment_status"] == "candidate"
+    assert response.status_code == 403, response.text
+    assert response.json()["error"]["code"] == "platform_operator_required"
 
 
 def test_toggle_model_forbidden_for_non_admin(

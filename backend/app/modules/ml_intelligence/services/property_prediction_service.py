@@ -15,8 +15,9 @@ from uuid import UUID
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import train_test_split
+from sklearn.impute import SimpleImputer
+from sklearn.model_selection import GroupShuffleSplit
+from sklearn.pipeline import make_pipeline
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -24,6 +25,14 @@ from app.core.exceptions import NotFoundError, ValidationError
 from app.models.material_property_observation import MaterialPropertyObservation
 from app.modules.ml_intelligence.services.dataset_service import DatasetService
 from app.modules.ml_intelligence.services.feature_service import FeatureService
+from app.modules.ml_intelligence.services.property_model_store import (
+    predict_with_approved_model,
+    save_property_model,
+)
+from app.modules.ml_intelligence.services.property_validation import evaluate_grouped_model
+
+MIN_TRAINING_SAMPLES = 10
+MIN_FEATURE_COVERAGE = 0.3
 
 
 class PropertyPredictionService:
@@ -48,25 +57,26 @@ class PropertyPredictionService:
         model_type: str = "random_forest",
         test_size: float = 0.2,
         random_state: int = 42,
+        source_paper_by_profile: dict[str, str] | None = None,
+        global_reference_model: bool = False,
     ) -> dict[str, Any]:
-        """Train a model to predict a material property.
+        """Train a regressor for one property from the sample's other measurements.
 
-        Uses normalised_value as target and other available features
-        as predictors. Only uses observations that would have been
-        available at prediction time (no future leakage).
-
-        Args:
-            target_property: Property name to predict (e.g., "SiO2 content").
-            model_type: "random_forest" (supported). xgboost/lightgbm/catboost
-                are deferred pending dependency installation and data.
-
-        Returns:
-            Training results with metrics, feature importance, and model info.
+        Features are other verified numeric properties measured on the same
+        sample. Repeated holdouts keep source-paper groups intact when supplied,
+        otherwise material profiles remain intact. Registration requires the
+        model to beat the training-mean baseline on every split and have
+        positive average R².
         """
-        # Load observations for this property
+        if model_type != "random_forest":
+            raise ValidationError(
+                "invalid_model_type",
+                f"Model type '{model_type}' not yet supported. Use 'random_forest'.",
+            )
+
         stmt = select(MaterialPropertyObservation).where(
             MaterialPropertyObservation.is_superseded.is_(False),
-            MaterialPropertyObservation.property_name == target_property,
+            MaterialPropertyObservation.observation_status == "VERIFIED",
             or_(
                 MaterialPropertyObservation.organisation_id.is_(None),
                 MaterialPropertyObservation.organisation_id == organisation_id,
@@ -77,98 +87,114 @@ class PropertyPredictionService:
                 MaterialPropertyObservation.material_profile_id == material_profile_id
             )
 
-        observations = list(self._session.scalars(stmt).all())
-        if len(observations) < 10:
-            raise ValidationError(
-                "insufficient_data",
-                f"Need at least 10 observations for property prediction, got {len(observations)}.",
-            )
-
-        # Build feature matrix
-        rows = []
-        targets = []
-        for obs in observations:
-            target_val = (
+        samples: dict[tuple[str, str], dict[str, list[float]]] = {}
+        unit = ""
+        for obs in self._session.scalars(stmt):
+            value = (
                 obs.normalised_value
                 if obs.normalised_value is not None
                 else obs.numeric_value
             )
-            if target_val is None:
+            if value is None:
                 continue
+            if target_property in (obs.property_name, obs.canonical_property):
+                name = target_property
+                unit = obs.canonical_unit or obs.raw_unit or unit
+            else:
+                name = obs.canonical_property or obs.property_name
+            key = (str(obs.material_profile_id), obs.sample_identifier or "")
+            samples.setdefault(key, {}).setdefault(name, []).append(float(value))
 
-            # Features: confidence, measurement method encoded, test standard encoded
-            rows.append(
-                {
-                    "confidence_score": obs.confidence_score
-                    if obs.confidence_score is not None
-                    else 0.0,
-                    "has_measurement_method": 1.0 if obs.measurement_method else 0.0,
-                    "has_test_standard": 1.0 if obs.test_standard else 0.0,
-                    "has_sample_date": 1.0 if obs.sample_date else 0.0,
-                    "has_measurement_date": 1.0 if obs.measurement_date else 0.0,
-                    "has_evidence": 1.0 if obs.evidence_record_id else 0.0,
-                    "has_extraction": 1.0 if obs.extraction_version_id else 0.0,
-                    "observation_is_verified": 1.0
-                    if obs.observation_status == "VERIFIED"
-                    else 0.0,
-                }
-            )
-            targets.append(float(target_val))
-
-        if len(rows) < 10:
+        rows = {
+            key: {name: float(np.mean(v)) for name, v in props.items()}
+            for key, props in samples.items()
+            if target_property in props
+        }
+        if len(rows) < MIN_TRAINING_SAMPLES:
             raise ValidationError(
-                "insufficient_complete_data",
-                "Not enough observations with complete target values.",
+                "insufficient_data",
+                f"Need at least {MIN_TRAINING_SAMPLES} samples with a verified "
+                f"'{target_property}' value, got {len(rows)}.",
             )
 
-        X = pd.DataFrame(rows)
-        y = np.array(targets)
+        frame = pd.DataFrame.from_dict(rows, orient="index")
+        y = frame.pop(target_property).to_numpy()
+        X = frame.loc[:, frame.notna().mean() >= MIN_FEATURE_COVERAGE]
+        X = X[sorted(X.columns)]
+        if X.shape[1] == 0:
+            raise ValidationError(
+                "no_predictor_features",
+                "The samples have no other measured properties to predict from.",
+            )
 
-        # Train/test split
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=test_size, random_state=random_state
+        groups = [
+            (source_paper_by_profile or {}).get(key[0], key[0]) for key in rows
+        ]
+        model = make_pipeline(
+            SimpleImputer(strategy="median", keep_empty_features=True),
+            RandomForestRegressor(
+                n_estimators=200, max_depth=10, random_state=random_state
+            ),
         )
-
-        # Train model
-        if model_type == "random_forest":
-            model = RandomForestRegressor(
-                n_estimators=100, max_depth=10, random_state=random_state
+        cv_metrics = evaluate_grouped_model(
+            model, X, y, groups, n_splits=5, repeats=3, random_state=random_state
+        )
+        split_strategy = (
+            "repeated_grouped_by_source_paper"
+            if source_paper_by_profile
+            else "repeated_grouped_by_material_profile"
+        )
+        splitter = GroupShuffleSplit(
+            n_splits=1, test_size=test_size, random_state=random_state
+        )
+        train_idx, test_idx = next(splitter.split(X, y, groups))
+        train_groups = {groups[i] for i in train_idx}
+        test_groups = {groups[i] for i in test_idx}
+        beats_baseline = bool(cv_metrics["beats_baseline"])
+        warnings = [] if beats_baseline else [
+            "Repeated grouped validation failed: every split must beat the mean baseline and average R² must be positive."
+        ]
+        record = None
+        feature_importance: dict[str, float] = {}
+        if beats_baseline:
+            model.fit(X, y)
+            feature_importance = {
+                name: float(imp)
+                for name, imp in zip(X.columns, model[-1].feature_importances_)
+            }
+            record = save_property_model(
+                self._session,
+                organisation_id=organisation_id,
+                target_property=target_property,
+                unit=unit,
+                model=model,
+                feature_names=X.columns.tolist(),
+                metrics=cv_metrics,
+                beats_baseline=True,
+                sample_count=len(y),
+                split_strategy=split_strategy,
+                global_reference_model=global_reference_model,
             )
-        else:
-            raise ValidationError(
-                "invalid_model_type",
-                f"Model type '{model_type}' not yet supported. Use 'random_forest'.",
-            )
-
-        model.fit(X_train, y_train)
-
-        # Evaluate
-        y_pred = model.predict(X_test)
-        mae = mean_absolute_error(y_test, y_pred)
-        rmse = np.sqrt(mean_squared_error(y_test, y_pred))
-        r2 = r2_score(y_test, y_pred)
-
-        # Feature importance
-        feature_importance = {}
-        if hasattr(model, "feature_importances_"):
-            for name, imp in zip(X.columns, model.feature_importances_):
-                feature_importance[name] = float(imp)
 
         return {
             "target_property": target_property,
             "model_type": model_type,
-            "train_samples": len(X_train),
-            "test_samples": len(X_test),
-            "metrics": {
-                "mae": float(mae),
-                "rmse": float(rmse),
-                "r2": float(r2),
-            },
+            "train_samples": len(train_idx),
+            "test_samples": len(test_idx),
+            "metrics": cv_metrics,
             "feature_importance": feature_importance,
             "feature_names": X.columns.tolist(),
             "target_mean": float(y.mean()),
             "target_std": float(y.std()),
             "data_sufficient": True,
+            "model_id": str(record.id) if record else None,
+            "model_version": record.model_version if record else None,
+            "beats_baseline": beats_baseline,
+            "split_strategy": split_strategy,
+            "train_sources": len(train_groups),
+            "test_sources": len(test_groups),
+            "source_group_overlap": bool(train_groups & test_groups),
+            "warning": " ".join(warnings) or None,
         }
 
     def predict_property(
@@ -189,10 +215,23 @@ class PropertyPredictionService:
         Returns:
             Dict with predicted value, unit, confidence, and provenance.
         """
+        trained = predict_with_approved_model(
+            self._session,
+            organisation_id=organisation_id,
+            target_property=target_property,
+            input_features=input_features,
+            model_version=model_version,
+        )
+        if trained is not None:
+            return trained
+
         # Get historical observations for this property
         stmt = select(MaterialPropertyObservation).where(
             MaterialPropertyObservation.is_superseded.is_(False),
-            MaterialPropertyObservation.property_name == target_property,
+            or_(
+                MaterialPropertyObservation.property_name == target_property,
+                MaterialPropertyObservation.canonical_property == target_property,
+            ),
             or_(
                 MaterialPropertyObservation.organisation_id.is_(None),
                 MaterialPropertyObservation.organisation_id == organisation_id,
@@ -232,7 +271,7 @@ class PropertyPredictionService:
             "predicted_value": mean_val,
             "unit": observations[0].canonical_unit or observations[0].raw_unit or "",
             "prediction_method": "historical_mean",
-            "model_version": model_version or "baseline-1.0",
+            "model_version": "baseline-1.0",
             "confidence": max(
                 0.0, min(1.0, 1.0 - (std_val / abs(mean_val) if mean_val != 0 else 1.0))
             ),

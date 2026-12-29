@@ -18,6 +18,21 @@ def _dataset_service(session: DbSession) -> DatasetService:
     return DatasetService(session)
 
 
+def _serialize_dataset(dataset: Any) -> dict[str, Any]:
+    return {
+        "id": str(dataset.id),
+        "name": dataset.dataset_name,
+        "dataset_name": dataset.dataset_name,
+        "version": dataset.version,
+        "description": dataset.description,
+        "task_definition": dataset.task_definition,
+        "record_count": dataset.row_count,
+        "quality_notes": dataset.quality_notes,
+        "legal_reviewed": dataset.legal_reviewed,
+        "created_at": dataset.created_at.isoformat() if dataset.created_at else None,
+    }
+
+
 def _feature_service(session: DbSession) -> FeatureService:
     ds = DatasetService(session)
     return FeatureService(session, ds)
@@ -43,7 +58,7 @@ def extract_dataset(
     task_definition: str | None = None,
 ) -> Any:
     service = _dataset_service(session)
-    return service.extract_observation_dataset(
+    dataset = service.extract_observation_dataset(
         current_user_org_id=current_user.organisation_id,
         dataset_name=dataset_name,
         version=version,
@@ -52,6 +67,7 @@ def extract_dataset(
         description=description,
         task_definition=task_definition,
     )
+    return _serialize_dataset(dataset)
 
 
 @router.get(
@@ -66,11 +82,12 @@ def list_datasets(
     offset: int = Query(default=0, ge=0),
 ) -> Any:
     service = _dataset_service(session)
-    return service.list_datasets(
+    datasets = service.list_datasets(
         organisation_id=current_user.organisation_id,
         limit=limit,
         offset=offset,
     )
+    return [_serialize_dataset(d) for d in datasets]
 
 
 # ── Model registry endpoints ────────────────────────────────────────────
@@ -123,10 +140,12 @@ def extract_features(
     material_profile_id: UUID | None = None,
 ) -> Any:
     fs = _feature_service(session)
-    return fs.extract_material_features(
+    df = fs.extract_material_features(
         organisation_id=current_user.organisation_id,
         material_profile_id=material_profile_id,
     )
+    records = df.astype(object).where(df.notna(), None).to_dict(orient="records")
+    return {"row_count": len(records), "columns": list(df.columns), "rows": records}
 
 
 @router.post(
